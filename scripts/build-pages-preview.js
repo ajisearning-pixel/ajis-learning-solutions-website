@@ -4,7 +4,10 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const output = path.resolve(process.argv[2] || path.join(root, "dist"));
 const publicDir = path.join(root, "public");
-const basePath = "/ajis-learning-solutions-website";
+const basePath = process.env.PREVIEW_BASE_PATH || "/ajis-learning-solutions-website";
+if (!basePath.startsWith("/") || basePath.endsWith("/") || basePath.includes("..")) {
+  throw new Error("PREVIEW_BASE_PATH must be an absolute path without a trailing slash.");
+}
 const files = [
   "index.html",
   "app.js",
@@ -61,7 +64,8 @@ for (const file of files) {
       .replace('if (path === "/admin") return renderAdmin();', 'if (path === "/admin") { main.innerHTML = page("Preview only", "AJIS Learning Solutions", "<div class=\\"card\\"><p>The administration area is not available in this client preview.</p></div>"); return; }')
       .replace(/(["'`])\/(?=[a-z])/g, `$1${basePath}/`)
       .replace(/(["'`])\/(["'`])/g, `$1${basePath}/$2`)
-      .replace('function navigate(path, replace = false) {', `function navigate(path, replace = false) { if (path !== "${basePath}/") path = path.replace(/\\/$/, "");`)
+      .replace('function navigate(path, replace = false) {', `function navigate(path, replace = false) { const urlPath = path === "${basePath}/" ? path : \`\${path.replace(/\\/$/, "")}/\`; if (path !== "${basePath}/") path = path.replace(/\\/$/, "");`)
+      .replace('if (location.pathname !== path) history[replace ? "replaceState" : "pushState"]({}, "", path);', 'if (location.pathname !== urlPath) history[replace ? "replaceState" : "pushState"]({}, "", urlPath);')
       .replace('async function render(path) {', `async function render(path) { if (path !== "${basePath}/") path = path.replace(/\\/$/, "");`);
     fs.writeFileSync(destination, app);
   } else {
