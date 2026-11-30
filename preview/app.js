@@ -1,32 +1,6 @@
 const main = document.querySelector("#main");
-const menuButton = document.querySelector(".menu-button");
 const nav = document.querySelector(".main-nav");
 document.querySelector("#current-year").textContent = new Date().getFullYear();
-
-menuButton.addEventListener("click", () => {
-  const open = menuButton.getAttribute("aria-expanded") === "true";
-  menuButton.setAttribute("aria-expanded", String(!open));
-  menuButton.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
-  nav.hidden = open;
-});
-menuButton.setAttribute("aria-controls", "site-navigation");
-window.addEventListener("resize", () => {
-  if (window.innerWidth > 960) {
-    nav.hidden = false;
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Open navigation");
-  } else if (menuButton.getAttribute("aria-expanded") !== "true") {
-    nav.hidden = true;
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && window.innerWidth <= 960 && menuButton.getAttribute("aria-expanded") === "true") {
-    nav.hidden = true;
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Open navigation");
-    menuButton.focus();
-  }
-});
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a");
@@ -38,13 +12,10 @@ document.addEventListener("click", (event) => {
   }
 });
 
-function navigate(path, replace = false) { const urlPath = path === "/preview/" ? path : `${path.replace(/\/$/, "")}/`; if (path !== "/preview/") path = path.replace(/\/$/, "");
+function navigate(path, replace = false) { const urlPath = path === "/ajis-learning-solutions-website/preview/" ? path : `${path.replace(/\/$/, "")}/`; if (path !== "/ajis-learning-solutions-website/preview/") path = path.replace(/\/$/, "");
   if (location.pathname !== urlPath) history[replace ? "replaceState" : "pushState"]({}, "", urlPath);
-  document.body.classList.toggle("home-page", path === "/preview/");
+  document.body.classList.toggle("home-page", path === "/ajis-learning-solutions-website/preview/");
   document.querySelectorAll(".main-nav a").forEach((link) => link.classList.toggle("active", link.dataset.route === path));
-  nav.hidden = window.innerWidth <= 960;
-  menuButton.setAttribute("aria-expanded", "false");
-  menuButton.setAttribute("aria-label", "Open navigation");
   window.scrollTo(0, 0);
   render(path);
 }
@@ -58,18 +29,18 @@ function escapeHtml(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
 }
 
-async function render(path) { if (path !== "/preview/") path = path.replace(/\/$/, "");
-  if (path === "/preview/tuition") return renderTuition();
-  if (path === "/preview/training") return renderTraining();
-  if (path === "/preview/consultation") return renderConsultation();
-  if (path === "/preview/insights") return renderInsights();
-  if (path === "/preview/our-services") return renderServices();
-  if (path === "/preview/about-ajis") return renderAboutAjis();
-  if (path === "/preview/about-founder") return renderFounder();
-  if (path === "/preview/testimonials") return renderTestimonials();
-  if (path === "/preview/admin") { main.innerHTML = page("Preview only", "AJIS Learning Solutions", "<div class=\"card\"><p>The administration area is not available in this client preview.</p></div>"); return; }
-  if (path !== "/preview/") {
-    main.innerHTML = page("Page not found", "AJIS Learning Solutions", `<div class="card"><p>The requested page could not be found.</p><a class="button" href="/preview/">Return Home</a></div>`);
+async function render(path) { if (path !== "/ajis-learning-solutions-website/preview/") path = path.replace(/\/$/, "");
+  if (path === "/ajis-learning-solutions-website/preview/tuition") return renderTuition();
+  if (path === "/ajis-learning-solutions-website/preview/training") return renderTraining();
+  if (path === "/ajis-learning-solutions-website/preview/consultation") return renderConsultation();
+  if (path === "/ajis-learning-solutions-website/preview/insights") return renderInsights();
+  if (path === "/ajis-learning-solutions-website/preview/our-services") return renderServices();
+  if (path === "/ajis-learning-solutions-website/preview/about-ajis") return renderAboutAjis();
+  if (path === "/ajis-learning-solutions-website/preview/about-founder") return renderFounder();
+  if (path === "/ajis-learning-solutions-website/preview/testimonials") return renderTestimonials();
+  if (path === "/ajis-learning-solutions-website/preview/admin") { main.innerHTML = page("Preview only", "AJIS Learning Solutions", "<div class=\"card\"><p>The administration area is not available in this client preview.</p></div>"); return; }
+  if (path !== "/ajis-learning-solutions-website/preview/") {
+    main.innerHTML = page("Page not found", "AJIS Learning Solutions", `<div class="card"><p>The requested page could not be found.</p><a class="button" href="/ajis-learning-solutions-website/preview/">Return Home</a></div>`);
     return;
   }
   await renderHome();
@@ -77,8 +48,8 @@ async function render(path) { if (path !== "/preview/") path = path.replace(/\/$
 
 async function renderHome() {
   const defaultIntro = "AJIS Learning Solutions works with learners, families, educators, schools, organisations and communities to shape purposeful, inclusive learning experiences.";
-  let content = { homeIntro:defaultIntro, homeImage:"/preview/assets/images/website-updates/classroom.jpg" };
-  try { content = await (await fetch("/preview/assets/preview/content.json")).json(); } catch (_) {}
+  let content = { homeIntro:defaultIntro, homeImage:"/ajis-learning-solutions-website/preview/assets/images/website-updates/classroom.jpg" };
+  try { content = await (await fetch("/ajis-learning-solutions-website/preview/assets/preview/content.json")).json(); } catch (_) {}
   const customIntro = content.homeIntro?.trim() && content.homeIntro.trim() !== defaultIntro
     ? `<p class="hero-intro">${escapeHtml(content.homeIntro)}</p>`
     : "";
@@ -91,6 +62,12 @@ async function renderHome() {
         <span class="hero-academics__spark hero-academics__spark--one"></span>
         <span class="hero-academics__spark hero-academics__spark--two"></span>
         <span class="hero-academics__spark hero-academics__spark--three"></span>
+        <span class="hero-academics__particle hero-academics__particle--gold-one"></span>
+        <span class="hero-academics__particle hero-academics__particle--red-one"></span>
+        <span class="hero-academics__particle hero-academics__particle--gold-two"></span>
+        <span class="hero-academics__particle hero-academics__particle--red-two"></span>
+        <span class="hero-academics__thread hero-academics__thread--one"></span>
+        <span class="hero-academics__thread hero-academics__thread--two"></span>
       </div>
       <div class="home-hero__inner">
         <div class="hero-copy">
@@ -101,43 +78,14 @@ async function renderHome() {
         </div>
         <div class="hero-stage">
           <picture class="hero-students">
-            <img src="/preview/assets/images/homepage/smiling-students.webp" alt="Three smiling students with books and backpacks" fetchpriority="high" decoding="async" width="1629" height="1043">
+            <img src="/ajis-learning-solutions-website/preview/assets/images/homepage/smiling-students.webp" alt="Three smiling students with books and backpacks" fetchpriority="high" decoding="async" width="1629" height="1043">
           </picture>
-          <div class="hero-callouts" role="group" aria-label="How AJIS supports learning">
-            <svg class="hero-callout-arrow hero-callout-arrow--left" viewBox="0 0 120 90" aria-hidden="true">
-              <path d="M5 78C36 69 70 52 105 15M91 15l14-2-2 14"/>
-            </svg>
-            <svg class="hero-callout-arrow hero-callout-arrow--centre" viewBox="0 0 120 110" aria-hidden="true">
-              <path d="M60 104C58 72 53 43 60 12m-9 10 9-10 8 11"/>
-            </svg>
-            <svg class="hero-callout-arrow hero-callout-arrow--right" viewBox="0 0 120 90" aria-hidden="true">
-              <path d="M115 78C84 69 50 52 15 15m14 0-14-2 2 14"/>
-            </svg>
-            <article class="hero-callout hero-callout--left">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M3 5.5c3.5-1 6.5-.4 9 1.7v12c-2.5-2.1-5.5-2.7-9-1.7v-12ZM21 5.5c-3.5-1-6.5-.4-9 1.7v12c2.5-2.1 5.5-2.7 9-1.7v-12Z"/></svg>
-              </span>
-              <div><h2>PERSONALISED LEARNING</h2><p>Learning built around every learner's potential.</p></div>
-            </article>
-            <article class="hero-callout hero-callout--centre">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9ZM6 11v5c4 3 8 3 12 0v-5M22 9v7"/></svg>
-              </span>
-              <div><h2>EXPERT EDUCATIONAL SUPPORT</h2><p>Tuition and inclusive learning.</p></div>
-            </article>
-            <article class="hero-callout hero-callout--right">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15a4.5 4.5 0 0 1 7.5 3"/></svg>
-              </span>
-              <div><h2>EMPOWERING EDUCATORS</h2><p>Professional training and consultancy.</p></div>
-            </article>
-          </div>
         </div>
       </div>
     </section>
     <section class="home-cta" aria-label="Contact AJIS">
       <p>Let's talk about learning.</p>
-      <a href="/preview/consultation">Start a conversation <span aria-hidden="true">→</span></a>
+      <a href="/ajis-learning-solutions-website/preview/consultation">Start a conversation <span aria-hidden="true">→</span></a>
     </section>
     `;
   const hero = document.querySelector(".home-hero");
@@ -208,7 +156,7 @@ async function submitTuition(event) {
   data.acknowledged = data.acknowledged === "Yes";
   const box = document.querySelector("#tuition-message");
   box.innerHTML = `<div class="notice">Submitting…</div>`;
-  const response = await fetch("/preview/api/tuition", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(data) });
+  const response = await fetch("/ajis-learning-solutions-website/preview/api/tuition", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(data) });
   const result = await response.json();
   box.innerHTML = `<div class="notice ${response.ok ? "success":"error"}">${escapeHtml(result.message || result.error)}</div>`;
   if (response.ok) event.currentTarget.reset();
@@ -219,8 +167,8 @@ function renderTraining() {
     <div class="feature-panel"><div class="feature-copy">
       <span class="eyebrow">Staff Training • Professional Development • Community Learning</span>
       <p class="lead">AJIS provides practical, purposeful training for educators, schools, school teams, organisations and communities.</p>
-      <a class="button" href="/preview/consultation">Enquire About Training <span aria-hidden="true">→</span></a>
-    </div><img class="feature-image" src="/preview/assets/images/website-updates/workshop.jpg" alt="Professional learning workshop"></div>
+      <a class="button" href="/ajis-learning-solutions-website/preview/consultation">Enquire About Training <span aria-hidden="true">→</span></a>
+    </div><img class="feature-image" src="/ajis-learning-solutions-website/preview/assets/images/website-updates/workshop.jpg" alt="Professional learning workshop"></div>
     <div class="grid grid-3" style="margin-top:16px">
       <article class="card"><span class="card-kicker">01 / Practice</span><h3>Inclusive practice</h3><p>Approaches that recognise difference and remove barriers to learning.</p></article>
       <article class="card"><span class="card-kicker">02 / Foundations</span><h3>Early Years learning</h3><p>Purposeful early learning, curriculum awareness and developmentally appropriate practice.</p></article>
@@ -234,7 +182,7 @@ function renderTraining() {
 function renderConsultation() {
   main.innerHTML = page("Educational & Organisational Consultation", "Consultation", `
     <div class="form-layout">
-      <aside class="card consultation-card"><span class="eyebrow">A thoughtful partner in progress</span><h2>Expert insight for leaders and organisations</h2><p>We help education professionals and organisations make sense of complex learning challenges and shape practical next steps.</p><ul><li>School and organisational leaders</li><li>Educational professionals</li><li>Organisations seeking expert insight</li></ul><p>Support can focus on inclusion, literacy, curriculum, learning design, learner support and professional practice.</p><div class="consultation-image"><img src="/preview/assets/images/website-updates/classroom.jpg" alt="Collaborative learning and education"></div></aside>
+      <aside class="card consultation-card"><span class="eyebrow">A thoughtful partner in progress</span><h2>Expert insight for leaders and organisations</h2><p>We help education professionals and organisations make sense of complex learning challenges and shape practical next steps.</p><ul><li>School and organisational leaders</li><li>Educational professionals</li><li>Organisations seeking expert insight</li></ul><p>Support can focus on inclusion, literacy, curriculum, learning design, learner support and professional practice.</p><div class="consultation-image"><img src="/ajis-learning-solutions-website/preview/assets/images/website-updates/classroom.jpg" alt="Collaborative learning and education"></div></aside>
       <form class="form-panel" id="consultation-form">
         <span class="eyebrow">Let's explore what you need</span><h2>Book a consultation</h2><p>Tell us a little about your organisation and the support you are looking for.</p><div id="consultation-message"></div>
         <div class="form-grid">
@@ -249,7 +197,7 @@ function renderConsultation() {
   document.querySelector("#consultation-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const response = await fetch("/preview/api/consultation",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+    const response = await fetch("/ajis-learning-solutions-website/preview/api/consultation",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
     const result = await response.json();
     document.querySelector("#consultation-message").innerHTML = `<div class="notice ${response.ok?"success":"error"}">${escapeHtml(result.message||result.error)}</div>`;
     if (response.ok) event.currentTarget.reset();
@@ -258,10 +206,10 @@ function renderConsultation() {
 
 async function renderInsights() {
   let articles = [];
-  try { articles = await (await fetch("/preview/assets/preview/blog.json")).json(); } catch (_) {}
+  try { articles = await (await fetch("/ajis-learning-solutions-website/preview/assets/preview/blog.json")).json(); } catch (_) {}
   main.innerHTML = page("Insights", "Ideas and resources for brighter learning", `
     <div class="insights-intro"><div><p class="lead">Thoughtful educational advice, current perspectives and practical resources for families, learners and education communities.</p></div><div class="insights-tags"><span>Parents & carers</span><span>Schools & teachers</span><span>Learners</span><span>Organisations</span></div></div>
-    ${articles.length ? `<div class="article-grid">${articles.map(articleTemplate).join("")}</div>` : `<div class="insights-empty"><img src="/preview/assets/images/website-updates/learning.jpg" alt="Learners building knowledge together"><div><span class="eyebrow">A growing library</span><h2>Ideas for learning, shared with purpose.</h2><p>Articles, educational advice and video resources will be added here. Visit again to discover new perspectives from AJIS.</p></div></div>`}`);
+    ${articles.length ? `<div class="article-grid">${articles.map(articleTemplate).join("")}</div>` : `<div class="insights-empty"><img src="/ajis-learning-solutions-website/preview/assets/images/website-updates/learning.jpg" alt="Learners building knowledge together"><div><span class="eyebrow">A growing library</span><h2>Ideas for learning, shared with purpose.</h2><p>Articles, educational advice and video resources will be added here. Visit again to discover new perspectives from AJIS.</p></div></div>`}`);
 }
 function articleTemplate(article) {
   let media = "";
@@ -278,26 +226,26 @@ function videoEmbed(url) {
 
 function renderServices() {
   const services = [
-    ["Tuition","Personalised learning for learners at key stages and beyond.","/preview/tuition"],
-    ["Educational Consultancy","Practical educational insight for schools and organisations.","/preview/consultation"],
-    ["Curriculum Development","Coherent curriculum planning responsive to learners and context.","/preview/consultation"],
-    ["Learning Design","Purposeful learning experiences that support clear outcomes.","/preview/consultation"],
-    ["Early Years Education","Inclusive and developmentally appropriate early learning support.","/preview/training"],
-    ["Literacy Development","Focused support for reading, writing and communication.","/preview/training"],
-    ["SEND and Inclusive Education","Approaches that support access, participation and belonging.","/preview/training"],
-    ["Staff Training and Professional Development","Focused training for professional and organisational growth.","/preview/training"],
-    ["Learner Support","Individual support that strengthens confidence and progress.","/preview/tuition"],
-    ["Parent and Community Learning","Learning opportunities for families and communities.","/preview/training"],
-    ["Educational Programme Design","Structured programmes shaped around defined needs and aims.","/preview/consultation"]
+    ["Tuition","Personalised learning for learners at key stages and beyond.","/ajis-learning-solutions-website/preview/tuition"],
+    ["Educational Consultancy","Practical educational insight for schools and organisations.","/ajis-learning-solutions-website/preview/consultation"],
+    ["Curriculum Development","Coherent curriculum planning responsive to learners and context.","/ajis-learning-solutions-website/preview/consultation"],
+    ["Learning Design","Purposeful learning experiences that support clear outcomes.","/ajis-learning-solutions-website/preview/consultation"],
+    ["Early Years Education","Inclusive and developmentally appropriate early learning support.","/ajis-learning-solutions-website/preview/training"],
+    ["Literacy Development","Focused support for reading, writing and communication.","/ajis-learning-solutions-website/preview/training"],
+    ["SEND and Inclusive Education","Approaches that support access, participation and belonging.","/ajis-learning-solutions-website/preview/training"],
+    ["Staff Training and Professional Development","Focused training for professional and organisational growth.","/ajis-learning-solutions-website/preview/training"],
+    ["Learner Support","Individual support that strengthens confidence and progress.","/ajis-learning-solutions-website/preview/tuition"],
+    ["Parent and Community Learning","Learning opportunities for families and communities.","/ajis-learning-solutions-website/preview/training"],
+    ["Educational Programme Design","Structured programmes shaped around defined needs and aims.","/ajis-learning-solutions-website/preview/consultation"]
   ];
-  main.innerHTML = page("Our Services", "Purposeful support for learners and learning communities", `<div class="services-intro"><p class="lead">From individual tuition to organisation-wide learning support, AJIS brings a thoughtful, inclusive approach to every service.</p><a class="text-link" href="/preview/consultation">Discuss your needs <span aria-hidden="true">→</span></a></div><div class="grid grid-3 services-grid">${services.map(([name,description,link],index)=>`<article class="card service-card"><span class="service-card__number">${String(index+1).padStart(2,"0")}</span><h3>${name}</h3><p>${description}</p><a class="text-link" href="${link}">More Information <span aria-hidden="true">↗</span></a></article>`).join("")}</div>`);
+  main.innerHTML = page("Our Services", "Purposeful support for learners and learning communities", `<div class="services-intro"><p class="lead">From individual tuition to organisation-wide learning support, AJIS brings a thoughtful, inclusive approach to every service.</p><a class="text-link" href="/ajis-learning-solutions-website/preview/consultation">Discuss your needs <span aria-hidden="true">→</span></a></div><div class="grid grid-3 services-grid">${services.map(([name,description,link],index)=>`<article class="card service-card"><span class="service-card__number">${String(index+1).padStart(2,"0")}</span><h3>${name}</h3><p>${description}</p><a class="text-link" href="${link}">More Information <span aria-hidden="true">↗</span></a></article>`).join("")}</div>`);
 }
 
 function renderAboutAjis() {
   main.innerHTML = page("About AJIS", "The people-first approach behind our work", `
     <div class="about-hero">
       <div><span class="eyebrow">Who we are</span><h2>Learning should make room for every learner to grow.</h2><p class="lead">AJIS Learning Solutions transforms learning through expert educational consultancy, innovative learning solutions and professional development.</p></div>
-      <img src="/preview/assets/images/website-updates/classroom.jpg" alt="Learners taking part in a supportive classroom">
+      <img src="/ajis-learning-solutions-website/preview/assets/images/website-updates/classroom.jpg" alt="Learners taking part in a supportive classroom">
     </div>
     <div class="about-values">
       <article class="mission-card"><span class="eyebrow">Our mission</span><h2>Inspire Confidence.<br>Unlock Potential.</h2></article>
@@ -311,8 +259,8 @@ function renderAboutAjis() {
 function renderFounder() {
   main.innerHTML = page("About the Founder", "Meet the person behind AJIS Learning Solutions", `
     <div class="founder-profile">
-      <div class="founder-image-wrap"><img class="founder-portrait" src="/preview/assets/images/founder/itoro-akie.jpg" alt="Portrait of Itoro- Akie"><span class="founder-image-caption">AJIS Learning Solutions</span></div>
-      <div class="founder-copy"><span class="eyebrow">Founder & educational professional</span><h2>Itoro- Akie</h2><p class="lead">Learning Solutions Specialist, Educational Consultant and Early Years Professional.</p><p>Itoro- Akie has extensive experience designing and delivering impactful learning experiences for children, young people, educators and communities. Her work is grounded in meaningful learning, stronger educational practice and the potential of every learner.</p><div class="founder-roles"><span>Learning Solutions Specialist</span><span>Educational Consultant</span><span>Early Years Professional</span></div><a class="button" href="/preview/our-services">Explore AJIS Services <span aria-hidden="true">→</span></a></div>
+      <div class="founder-image-wrap"><img class="founder-portrait" src="/ajis-learning-solutions-website/preview/assets/images/founder/itoro-akie.jpg" alt="Portrait of Itoro- Akie"><span class="founder-image-caption">AJIS Learning Solutions</span></div>
+      <div class="founder-copy"><span class="eyebrow">Founder & educational professional</span><h2>Itoro- Akie</h2><p class="lead">Learning Solutions Specialist, Educational Consultant and Early Years Professional.</p><p>Itoro- Akie has extensive experience designing and delivering impactful learning experiences for children, young people, educators and communities. Her work is grounded in meaningful learning, stronger educational practice and the potential of every learner.</p><div class="founder-roles"><span>Learning Solutions Specialist</span><span>Educational Consultant</span><span>Early Years Professional</span></div><a class="button" href="/ajis-learning-solutions-website/preview/our-services">Explore AJIS Services <span aria-hidden="true">→</span></a></div>
     </div>
     <div class="founder-background">
       <article class="founder-detail"><span class="eyebrow">Professional background</span><h3>Experience across UK educational settings</h3><p>Teaching, educational leadership, consultancy, curriculum development, training and educational programme design.</p></article>
@@ -323,17 +271,17 @@ function renderFounder() {
 
 async function renderTestimonials() {
   let items = [];
-  try { items = await (await fetch("/preview/assets/preview/testimonials.json")).json(); } catch (_) {}
+  try { items = await (await fetch("/ajis-learning-solutions-website/preview/assets/preview/testimonials.json")).json(); } catch (_) {}
   main.innerHTML = page("Testimonials", "Experiences from the AJIS community", `
     <div class="testimonial-intro"><div><p class="lead">Every learning journey is personal. This space is for the voices and experiences of the people and organisations AJIS works with.</p></div><span class="testimonial-mark" aria-hidden="true">“</span></div>
-    ${items.length ? `<div class="grid grid-2">${items.map(testimonialTemplate).join("")}</div>` : `<div class="testimonial-empty"><div class="testimonial-empty__icon" aria-hidden="true">“</div><div><span class="eyebrow">A space for your story</span><h2>Customer testimonials</h2><p>Written and video testimonials will be shared here as customers choose to contribute. No reviews are shown until they are added and approved by AJIS.</p></div><a class="text-link" href="/preview/consultation">Get in touch with AJIS <span aria-hidden="true">→</span></a></div>`}`);
+    ${items.length ? `<div class="grid grid-2">${items.map(testimonialTemplate).join("")}</div>` : `<div class="testimonial-empty"><div class="testimonial-empty__icon" aria-hidden="true">“</div><div><span class="eyebrow">A space for your story</span><h2>Customer testimonials</h2><p>Written and video testimonials will be shared here as customers choose to contribute. No reviews are shown until they are added and approved by AJIS.</p></div><a class="text-link" href="/ajis-learning-solutions-website/preview/consultation">Get in touch with AJIS <span aria-hidden="true">→</span></a></div>`}`);
 }
 function testimonialTemplate(item) {
   return `<article class="card testimonial">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name||"Customer")}" style="width:100%;height:220px;object-fit:cover;border-radius:8px">` : ""}${item.videoUrl ? videoEmbed(item.videoUrl) : ""}<blockquote>“${escapeHtml(item.review||item.description||"")}”</blockquote><strong>${escapeHtml(item.name||"")} </strong><span>${escapeHtml(item.service||"")}</span>${item.caption ? `<small>${escapeHtml(item.caption)}</small>` : ""}</article>`;
 }
 
 async function renderAdmin() {
-  const statusResponse = await fetch("/preview/api/admin/status");
+  const statusResponse = await fetch("/ajis-learning-solutions-website/preview/api/admin/status");
   const status = await statusResponse.json();
   if (!status.authenticated) {
     main.innerHTML = `<section class="admin"><div class="form-panel" style="max-width:460px;margin:auto">
@@ -350,7 +298,7 @@ async function renderAdmin() {
       document.querySelector("#admin-login").addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
-        const response = await fetch("/preview/api/admin/login",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+        const response = await fetch("/ajis-learning-solutions-website/preview/api/admin/login",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
         if (response.ok) renderAdmin();
         else document.querySelector("#admin-message").innerHTML = `<div class="notice error">${escapeHtml((await response.json()).error)}</div>`;
       });
@@ -359,7 +307,7 @@ async function renderAdmin() {
         event.preventEvent?.();
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
-        const response = await fetch("/preview/api/admin/setup",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+        const response = await fetch("/ajis-learning-solutions-website/preview/api/admin/setup",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
         if (response.ok) renderAdmin();
         else document.querySelector("#admin-message").innerHTML = `<div class="notice error">${escapeHtml((await response.json()).error)}</div>`;
       });
@@ -374,7 +322,7 @@ async function renderAdmin() {
     <div id="admin-content"></div>
   </section>`;
   document.querySelector("#admin-logout").addEventListener("click", async () => {
-    await fetch("/preview/api/admin/logout",{method:"POST"});
+    await fetch("/ajis-learning-solutions-website/preview/api/admin/logout",{method:"POST"});
     renderAdmin();
   });
   document.querySelectorAll("[data-admin-tab]").forEach((button) => button.addEventListener("click", () => {
@@ -389,7 +337,7 @@ async function renderAdmin() {
 async function renderAdminPanel(tab) {
   const box = document.querySelector("#admin-content");
   if (tab === "blog") {
-    const items = await (await fetch("/preview/api/admin/blog")).json();
+    const items = await (await fetch("/ajis-learning-solutions-website/preview/api/admin/blog")).json();
     box.innerHTML = `<div class="admin-panel">
       <h2>Blog articles</h2>
       <form id="blog-form" class="form-grid">
@@ -412,7 +360,7 @@ async function renderAdminPanel(tab) {
     </div>`;
     bindAdminTable(box, "blog");
   } else if (tab === "testimonials") {
-    const items = await (await fetch("/preview/api/admin/testimonials")).json();
+    const items = await (await fetch("/ajis-learning-solutions-website/preview/api/admin/testimonials")).json();
     box.innerHTML = `<div class="admin-panel"><h2>Testimonials</h2>
       <form id="testimonial-form" class="form-grid">
         <input type="hidden" name="id">
@@ -431,7 +379,7 @@ async function renderAdminPanel(tab) {
     </div>`;
     bindAdminTable(box, "testimonial");
   } else if (tab === "content") {
-    const content = await (await fetch("/preview/assets/preview/content.json")).json();
+    const content = await (await fetch("/ajis-learning-solutions-website/preview/assets/preview/content.json")).json();
     box.innerHTML = `<div class="admin-panel"><h2>Homepage content</h2><form id="content-form" class="form-grid">
       <label class="full">Short introduction<textarea name="homeIntro" required>${escapeHtml(content.homeIntro||"")}</textarea></label>
       <label class="full">Approved homepage image URL<input name="homeImage" value="${escapeHtml(content.homeImage||"")}" required></label>
@@ -440,11 +388,11 @@ async function renderAdminPanel(tab) {
     document.querySelector("#content-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const data = Object.fromEntries(new FormData(event.currentTarget));
-      const response = await fetch("/preview/api/admin/content",{method:"PUT",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+      const response = await fetch("/ajis-learning-solutions-website/preview/api/admin/content",{method:"PUT",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
       document.querySelector("#content-message").innerHTML = `<div class="notice ${response.ok?"success":"error"}">${response.ok?"Homepage content saved.":"Unable to save homepage content."}</div>`;
     });
   } else {
-    const submissions = await (await fetch("/preview/api/admin/submissions")).json();
+    const submissions = await (await fetch("/ajis-learning-solutions-website/preview/api/admin/submissions")).json();
     box.innerHTML = `<div class="admin-panel"><h2>Private registrations and enquiries</h2><div class="notice">This information is available only to authenticated administrators.</div><div style="overflow:auto;margin-top:12px"><table class="admin-table"><thead><tr><th>Reference</th><th>Type</th><th>Received</th><th>Details</th></tr></thead><tbody>${submissions.slice().reverse().map((item)=>`<tr><td>${escapeHtml(item.id)}</td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.receivedAt)}</td><td><pre style="white-space:pre-wrap;max-width:440px">${escapeHtml(JSON.stringify(item,null,2))}</pre></td></tr>`).join("")}</tbody></table></div></div>`;
   }
 }
@@ -467,7 +415,7 @@ function bindAdminTable(box, kind) {
     if (upload?.size) {
       const uploadForm = new FormData();
       uploadForm.append("file", upload);
-      const mediaResponse = await fetch("/preview/api/admin/upload", { method:"POST", body:uploadForm });
+      const mediaResponse = await fetch("/ajis-learning-solutions-website/preview/api/admin/upload", { method:"POST", body:uploadForm });
       const media = await mediaResponse.json();
       if (!mediaResponse.ok) {
         box.querySelector("#entry-message").innerHTML = `<div class="notice error">${escapeHtml(media.error || "The media could not be uploaded.")}</div>`;
@@ -479,7 +427,7 @@ function bindAdminTable(box, kind) {
     if (isBlog) data.archived = data.archived === "true";
     const id = data.id;
     delete data.id;
-    const response = await fetch(id ? `/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(id)}` : `/preview/api/admin/${isBlog?"blog":"testimonials"}`,{method:id?"PUT":"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+    const response = await fetch(id ? `/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(id)}` : `/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}`,{method:id?"PUT":"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
     if (response.ok) renderAdminPanel(isBlog?"blog":"testimonials");
     else {
       const result = await response.json();
@@ -488,7 +436,7 @@ function bindAdminTable(box, kind) {
   });
   reset?.addEventListener("click", () => form.reset());
   box.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", async () => {
-    const items = await (await fetch(`/preview/api/admin/${isBlog?"blog":"testimonials"}`)).json();
+    const items = await (await fetch(`/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}`)).json();
     const item = items.find((entry) => entry.id === button.dataset.edit);
     if (!item) return;
     for (const [key,value] of Object.entries(item)) {
@@ -497,15 +445,15 @@ function bindAdminTable(box, kind) {
     }
   }));
   box.querySelectorAll("[data-toggle]").forEach((button) => button.addEventListener("click", async () => {
-    const items = await (await fetch(`/preview/api/admin/${isBlog?"blog":"testimonials"}`)).json();
+    const items = await (await fetch(`/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}`)).json();
     const item = items.find((entry) => entry.id === button.dataset.toggle);
     if (!item) return;
-    await fetch(`/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(item.id)}`,{method:"PUT",headers:{ "Content-Type":"application/json" },body:JSON.stringify({published:!item.published})});
+    await fetch(`/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(item.id)}`,{method:"PUT",headers:{ "Content-Type":"application/json" },body:JSON.stringify({published:!item.published})});
     renderAdminPanel(isBlog?"blog":"testimonials");
   }));
   box.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", async () => {
     if (!confirm("Delete this entry?")) return;
-    await fetch(`/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(button.dataset.delete)}`,{method:"DELETE"});
+    await fetch(`/ajis-learning-solutions-website/preview/api/admin/${isBlog?"blog":"testimonials"}/${encodeURIComponent(button.dataset.delete)}`,{method:"DELETE"});
     renderAdminPanel(isBlog?"blog":"testimonials");
   }));
 }
