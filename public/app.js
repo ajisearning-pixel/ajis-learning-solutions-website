@@ -1,32 +1,6 @@
 const main = document.querySelector("#main");
-const menuButton = document.querySelector(".menu-button");
 const nav = document.querySelector(".main-nav");
 document.querySelector("#current-year").textContent = new Date().getFullYear();
-
-menuButton.addEventListener("click", () => {
-  const open = menuButton.getAttribute("aria-expanded") === "true";
-  menuButton.setAttribute("aria-expanded", String(!open));
-  menuButton.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
-  nav.hidden = open;
-});
-menuButton.setAttribute("aria-controls", "site-navigation");
-window.addEventListener("resize", () => {
-  if (window.innerWidth > 960) {
-    nav.hidden = false;
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Open navigation");
-  } else if (menuButton.getAttribute("aria-expanded") !== "true") {
-    nav.hidden = true;
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && window.innerWidth <= 960 && menuButton.getAttribute("aria-expanded") === "true") {
-    nav.hidden = true;
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Open navigation");
-    menuButton.focus();
-  }
-});
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a");
@@ -42,9 +16,6 @@ function navigate(path, replace = false) {
   if (location.pathname !== path) history[replace ? "replaceState" : "pushState"]({}, "", path);
   document.body.classList.toggle("home-page", path === "/");
   document.querySelectorAll(".main-nav a").forEach((link) => link.classList.toggle("active", link.dataset.route === path));
-  nav.hidden = window.innerWidth <= 960;
-  menuButton.setAttribute("aria-expanded", "false");
-  menuButton.setAttribute("aria-label", "Open navigation");
   window.scrollTo(0, 0);
   render(path);
 }
@@ -91,6 +62,12 @@ async function renderHome() {
         <span class="hero-academics__spark hero-academics__spark--one"></span>
         <span class="hero-academics__spark hero-academics__spark--two"></span>
         <span class="hero-academics__spark hero-academics__spark--three"></span>
+        <span class="hero-academics__particle hero-academics__particle--gold-one"></span>
+        <span class="hero-academics__particle hero-academics__particle--red-one"></span>
+        <span class="hero-academics__particle hero-academics__particle--gold-two"></span>
+        <span class="hero-academics__particle hero-academics__particle--red-two"></span>
+        <span class="hero-academics__thread hero-academics__thread--one"></span>
+        <span class="hero-academics__thread hero-academics__thread--two"></span>
       </div>
       <div class="home-hero__inner">
         <div class="hero-copy">
@@ -103,35 +80,6 @@ async function renderHome() {
           <picture class="hero-students">
             <img src="/assets/images/homepage/smiling-students.webp" alt="Three smiling students with books and backpacks" fetchpriority="high" decoding="async" width="1629" height="1043">
           </picture>
-          <div class="hero-callouts" role="group" aria-label="How AJIS supports learning">
-            <svg class="hero-callout-arrow hero-callout-arrow--left" viewBox="0 0 120 90" aria-hidden="true">
-              <path d="M5 78C36 69 70 52 105 15M91 15l14-2-2 14"/>
-            </svg>
-            <svg class="hero-callout-arrow hero-callout-arrow--centre" viewBox="0 0 120 110" aria-hidden="true">
-              <path d="M60 104C58 72 53 43 60 12m-9 10 9-10 8 11"/>
-            </svg>
-            <svg class="hero-callout-arrow hero-callout-arrow--right" viewBox="0 0 120 90" aria-hidden="true">
-              <path d="M115 78C84 69 50 52 15 15m14 0-14-2 2 14"/>
-            </svg>
-            <article class="hero-callout hero-callout--left">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M3 5.5c3.5-1 6.5-.4 9 1.7v12c-2.5-2.1-5.5-2.7-9-1.7v-12ZM21 5.5c-3.5-1-6.5-.4-9 1.7v12c2.5-2.1 5.5-2.7 9-1.7v-12Z"/></svg>
-              </span>
-              <div><h2>PERSONALISED LEARNING</h2><p>Learning built around every learner's potential.</p></div>
-            </article>
-            <article class="hero-callout hero-callout--centre">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9ZM6 11v5c4 3 8 3 12 0v-5M22 9v7"/></svg>
-              </span>
-              <div><h2>EXPERT EDUCATIONAL SUPPORT</h2><p>Tuition and inclusive learning.</p></div>
-            </article>
-            <article class="hero-callout hero-callout--right">
-              <span class="hero-callout__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15a4.5 4.5 0 0 1 7.5 3"/></svg>
-              </span>
-              <div><h2>EMPOWERING EDUCATORS</h2><p>Professional training and consultancy.</p></div>
-            </article>
-          </div>
         </div>
       </div>
     </section>
