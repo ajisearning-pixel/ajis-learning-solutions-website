@@ -1,0 +1,22 @@
+node_modules/
+
+# Local environment files; keep the safe template in version control.
+**/.env*
+!/.env.example
+
+# Private keys and common credential-file names.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials.json
+secrets.json
+*service-account*.json
+
+public/uploads/*
+data/
+!public/uploads/.gitkeep
