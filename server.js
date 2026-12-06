@@ -10,6 +10,11 @@ const { createSupabaseClients } = require("./src/supabase");
 const { SupabaseSessionStore } = require("./src/supabase-session-store");
 const { SupabaseRateLimitStore } = require("./src/supabase-rate-limit-store");
 const {
+  createTuitionNotificationProviders,
+  NotificationProviderError,
+  whatsappHandoff
+} = require("./src/tuition-notifications");
+const {
   ValidationError,
   objectBody,
   tuitionPayload,
@@ -70,11 +75,17 @@ function mapContent(row) {
   return { homeIntro: row.home_intro, homeImage: row.home_image };
 }
 
+function validSubmissionKey(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function createApp(options = {}) {
   const config = options.config || loadConfig();
   const clients = options.clients || createSupabaseClients(config);
   const serviceClient = clients.serviceClient;
   const publicClient = clients.publicClient;
+  const notificationProviders = options.notificationProviders || createTuitionNotificationProviders(config);
   const sessionStore = options.sessionStore || new SupabaseSessionStore(serviceClient);
   const app = express();
 
@@ -151,6 +162,96 @@ function createApp(options = {}) {
     }
   });
   const query = async (operation) => assertDatabaseResult(await operation);
+  const sendTuitionNotification = async (application) => {
+    let claimResult;
+    try {
+      claimResult = await serviceClient.from("tuition_notification_deliveries")
+        .update({ status: "sending", attempts: 1, updated_at: new Date().toISOString() })
+        .eq("application_id", application.id)
+        .eq("channel", "email")
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+    } catch {
+      console.error("AJIS notification status could not be claimed.");
+      return { status: "unknown" };
+    }
+
+    if (claimResult.error) {
+      console.error("AJIS notification status could not be claimed.");
+      return { status: "unknown" };
+    }
+
+    if (!claimResult.data) {
+      try {
+        const existing = await serviceClient.from("tuition_notification_deliveries")
+          .select("status")
+          .eq("application_id", application.id)
+          .eq("channel", "email")
+          .maybeSingle();
+        if (existing.error) {
+          console.error("AJIS notification status could not be read.");
+          return { status: "unknown" };
+        }
+        return { status: existing.data?.status || "unknown" };
+      } catch {
+        console.error("AJIS notification status could not be read.");
+        return { status: "unknown" };
+      }
+    }
+
+    let delivery;
+    try {
+      delivery = await notificationProviders.sendEmail(application);
+    } catch (error) {
+      const status = error instanceof NotificationProviderError ? error.status : "unknown";
+      const lastError = error instanceof NotificationProviderError
+        ? error.message
+        : "Notification provider request outcome is unknown.";
+      try {
+        const update = await serviceClient.from("tuition_notification_deliveries")
+          .update({ status, last_error: lastError, updated_at: new Date().toISOString() })
+          .eq("id", claimResult.data.id)
+          .eq("status", "sending")
+          .select("id")
+          .maybeSingle();
+        if (update.error || !update.data) {
+          console.error("AJIS notification failure status could not be recorded.");
+          return { status: "unknown" };
+        }
+      } catch {
+        console.error("AJIS notification failure status could not be recorded.");
+        return { status: "unknown" };
+      }
+      return { status };
+    }
+
+    try {
+      const update = await serviceClient.from("tuition_notification_deliveries")
+        .update({
+          status: "accepted",
+          provider_message_id: delivery.providerMessageId,
+          last_error: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", claimResult.data.id)
+        .eq("status", "sending")
+        .select("id")
+        .maybeSingle();
+      if (update.error || !update.data) {
+        console.error("AJIS notification acceptance status could not be recorded.");
+        return { status: "unknown" };
+      }
+      return { status: "accepted" };
+    } catch {
+      console.error("AJIS notification acceptance status could not be recorded.");
+      return { status: "unknown" };
+    }
+  };
+  const dispatchTuitionNotifications = async (application) => {
+    const email = await sendTuitionNotification(application);
+    return { email: email.status };
+  };
   const requireAdmin = (req, _res, next) => {
     const adminId = req.session.adminId;
     if (typeof adminId !== "string") return next(new HttpError(401, "Administrator login required."));
@@ -273,11 +374,28 @@ function createApp(options = {}) {
 
   app.post("/api/tuition", formLimiter, asyncRoute(async (req, res) => {
     const payload = tuitionPayload(req.body);
-    const result = await serviceClient.from("tuition_enquiries").insert(payload).select("reference").single();
-    assertDatabaseResult(result);
+    const submissionKey = req.get("Idempotency-Key");
+    if (!validSubmissionKey(submissionKey)) {
+      throw new ValidationError("A valid application submission key is required. Please reload the form and try again.");
+    }
+
+    const result = await serviceClient.rpc("ajis_submit_tuition_application", {
+      p_payload: payload,
+      p_submission_key: submissionKey
+    });
+    const application = assertDatabaseResult(result);
+    const notifications = await dispatchTuitionNotifications(application);
+    const emailAccepted = notifications.email === "accepted";
     res.status(201).json({
       ok: true,
-      message: "Thank you. Your booking request has been submitted. AJIS will confirm your booking by email within 24 hours."
+      stored: true,
+      reference: application.reference,
+      submittedAt: application.created_at,
+      notifications,
+      whatsappHandoff: whatsappHandoff(application),
+      message: emailAccepted
+        ? "Your registration is saved. The email provider accepted the notification; final delivery is not confirmed."
+        : `Your registration is saved as ${application.reference}, but the email notification was not confirmed.`
     });
   }));
 

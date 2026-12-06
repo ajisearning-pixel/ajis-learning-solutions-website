@@ -14,6 +14,8 @@ Apply the SQL migration in `supabase/migrations/` to the Supabase project before
 
 Open `http://localhost:3000` and visit `/admin` for the administrator area. The first administrator is created with the one-time setup token and a password of at least 12 characters. Configure all environment variables in the production host before deployment.
 
+Tuition registrations are stored with an idempotency key before the email notification is attempted. Email uses the Resend API; configure `RESEND_API_KEY` and `AJIS_NOTIFICATION_FROM_EMAIL` in the server environment and verify the sender domain with Resend. After a successful save, the site opens a pre-filled WhatsApp click-to-chat handoff to AJIS. The applicant must review the message and tap Send; no WhatsApp API credentials or template approval are required. See `supabase/WHATSAPP_HANDOFF.md` for the manual-send and long-message behavior.
+
 ## Vercel preparation
 
 Vercel detects the exported Express app in `server.js`; it serves files in `public/` through its static CDN. The project targets Node.js 22 or 24. Configure the required environment variables in Vercel's Production environment, and apply the Supabase migration before serving production traffic. Do not reuse production service-role credentials for Preview deployments; use an isolated Supabase project for previews.

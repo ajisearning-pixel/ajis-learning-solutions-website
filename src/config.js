@@ -30,6 +30,11 @@ function loadConfig(env = process.env) {
     throw new Error("AJIS_SETUP_TOKEN must contain at least 32 characters.");
   }
 
+  const notificationFromEmail = env.AJIS_NOTIFICATION_FROM_EMAIL?.trim() || "";
+  if (notificationFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notificationFromEmail)) {
+    throw new Error("AJIS_NOTIFICATION_FROM_EMAIL must be a valid email address.");
+  }
+
   return {
     supabaseUrl: supabaseUrl.origin,
     supabaseAnonKey: env.SUPABASE_ANON_KEY,
@@ -37,6 +42,8 @@ function loadConfig(env = process.env) {
     sessionSecret: env.SESSION_SECRET,
     setupToken: env.AJIS_SETUP_TOKEN,
     mediaBucket: env.SUPABASE_MEDIA_BUCKET || "ajis-media",
+    resendApiKey: env.RESEND_API_KEY || "",
+    notificationFromEmail,
     production: env.NODE_ENV === "production"
   };
 }

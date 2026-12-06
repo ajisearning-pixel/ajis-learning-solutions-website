@@ -72,41 +72,43 @@ function pickOptionalText(source, fields) {
 
 function tuitionPayload(body) {
   const source = objectBody(body);
-  const required = [
-    ["programme", "programme", 120],
-    ["subject", "subject", 160],
-    ["childFirstName", "child_first_name", 120],
-    ["childLastName", "child_last_name", 120],
-    ["yearGroup", "year_group", 80],
-    ["specialNeeds", "special_needs", 20],
-    ["guardianName", "guardian_name", 160],
-    ["guardianPhone", "guardian_phone", 80],
-    ["registrationDate", "registration_date", 10]
-  ];
-  const payload = {};
-  for (const [input, column, max] of required) {
-    payload[column] = text(source[input], input, { required: true, max });
+  const programme = text(source.programme, "Select Learning program", { required: true, max: 120 });
+  if (!["Online Tuition", "Face 2 Face Tuition", "Special Needs Tuition", "Other"].includes(programme)) {
+    throw new ValidationError("Select a valid learning program.");
   }
-  if (!["Yes", "No"].includes(payload.special_needs)) {
-    throw new ValidationError("specialNeeds must be Yes or No.");
+  const subject = text(source.subject, "Select Subject", { required: true, max: 160 });
+  if (!["English", "Maths /English", "Maths", "GCSE English/Literature", "SATs Prep", "Grammar School Prep"].includes(subject)) {
+    throw new ValidationError("Select a valid subject.");
   }
+  const gender = text(source.gender, "Gender", { required: true, max: 40 });
+  if (!["Female", "Male", "Prefer not to say"].includes(gender)) {
+    throw new ValidationError("Select a valid gender response.");
+  }
+
+  const otherProgramme = text(source.otherProgramme, "Other tuition details", { max: 300 });
+  if (programme === "Other" && !otherProgramme) {
+    throw new ValidationError("Please enter the other tuition option.");
+  }
+
+  const payload = {
+    programme,
+    other_programme: otherProgramme,
+    subject,
+    year_group: text(source.yearGroup, "Child's Year group or Class", { max: 80 }),
+    child_first_name: text(source.childFirstName, "First Name", { required: true, max: 120 }),
+    child_last_name: text(source.childLastName, "Last Name", { required: true, max: 120 }),
+    gender,
+    child_address: text(source.address, "Address", { required: true, max: 1000 }),
+    child_phone: text(source.childPhone, "Phone", { required: true, max: 80 }),
+    child_email: email(source.childEmail, "Email"),
+    special_needs: text(source.specialNeeds, "Special Needs (physical, emotional or medical)", { required: true, max: 2000 }),
+    guardian_name: text(source.guardianName, "Parent's name", { required: true, max: 160 }),
+    guardian_phone: text(source.guardianPhone, "Parent's phone number", { required: true, max: 80 }),
+    registration_date: optionalDate(source.registrationDate, "Date of registration"),
+    acknowledged: source.acknowledged === true
+  };
+  if (!payload.acknowledged) throw new ValidationError("Please confirm that you understand the registration information.");
   payload.guardian_email = email(source.guardianEmail, "guardianEmail");
-  payload.acknowledged = source.acknowledged === true;
-  if (!payload.acknowledged) throw new ValidationError("Acknowledgement is required.");
-  const registrationDate = new Date(`${payload.registration_date}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.registration_date) ||
-      Number.isNaN(registrationDate.valueOf()) ||
-      registrationDate.toISOString().slice(0, 10) !== payload.registration_date) {
-    throw new ValidationError("registrationDate must be a valid date.");
-  }
-  Object.assign(payload, pickOptionalText(source, [
-    ["otherProgramme", "other_programme", 300],
-    ["gender", "gender", 40],
-    ["address", "child_address", 1000],
-    ["childPhone", "child_phone", 80]
-  ]));
-  const childEmail = text(source.childEmail, "childEmail", { max: 254 });
-  payload.child_email = childEmail ? email(childEmail, "childEmail") : null;
   return payload;
 }
 

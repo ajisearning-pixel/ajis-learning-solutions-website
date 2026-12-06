@@ -12,46 +12,60 @@ const {
   mapEnquiry
 } = require("../src/validation");
 
-test("tuition payload keeps only validated applicant fields", () => {
-  const result = tuitionPayload({
+function validTuitionInput() {
+  return {
     programme: "Online Tuition",
     subject: "Maths",
     childFirstName: "Ada",
     childLastName: "Learner",
-    yearGroup: "Year 6",
-    specialNeeds: "No",
+    gender: "Female",
+    yearGroup: "",
+    address: "1 Learning Street",
+    childPhone: "07123456789",
+    childEmail: "ada@example.com",
+    specialNeeds: "Extra time and a quiet learning space",
     guardianName: "Parent",
     guardianPhone: "0123456789",
     guardianEmail: "PARENT@example.com",
-    registrationDate: "2026-12-01",
-    acknowledged: true,
+    registrationDate: "",
+    acknowledged: true
+  };
+}
+
+test("tuition payload keeps only validated applicant fields", () => {
+  const result = tuitionPayload({
+    ...validTuitionInput(),
     id: "forged-id",
     status: "closed",
     createdAt: "2000-01-01"
   });
 
   assert.equal(result.guardian_email, "parent@example.com");
+  assert.equal(result.child_email, "ada@example.com");
+  assert.equal(result.special_needs, "Extra time and a quiet learning space");
+  assert.equal(result.year_group, null);
+  assert.equal(result.registration_date, null);
   assert.equal(result.acknowledged, true);
   assert.equal("id" in result, false);
   assert.equal("status" in result, false);
   assert.equal("created_at" in result, false);
 });
 
-test("tuition validation rejects missing consent and impossible dates", () => {
-  const input = {
-    programme: "Online Tuition",
-    subject: "Maths",
-    childFirstName: "Ada",
-    childLastName: "Learner",
-    yearGroup: "Year 6",
-    specialNeeds: "No",
-    guardianName: "Parent",
-    guardianPhone: "0123456789",
-    guardianEmail: "parent@example.com",
-    registrationDate: "2026-02-31",
-    acknowledged: false
-  };
-  assert.throws(() => tuitionPayload(input), ValidationError);
+test("tuition validation enforces Google Form choices, required fields and conditional Other text", () => {
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), acknowledged: false }), /understand/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), programme: "On-site" }), /learning program/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), subject: "A-Level English" }), /valid subject/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), gender: "Other" }), /valid gender/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), address: "" }), /Address is required/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), registrationDate: "2026-02-31" }), /valid date/i);
+  assert.throws(() => tuitionPayload({ ...validTuitionInput(), programme: "Other", otherProgramme: "" }), /other tuition option/i);
+
+  const otherProgramme = tuitionPayload({
+    ...validTuitionInput(),
+    programme: "Other",
+    otherProgramme: "  Reading support  "
+  });
+  assert.equal(otherProgramme.other_programme, "Reading support");
 });
 
 test("consultation payload validates email and omits server-controlled fields", () => {

@@ -3,6 +3,34 @@ const assert = require("node:assert/strict");
 const session = require("express-session");
 const { randomUUID } = require("node:crypto");
 const app = require("../server");
+const { NotificationProviderError } = require("../src/tuition-notifications");
+
+const successfulNotificationProviders = {
+  async sendEmail() {
+    return { providerMessageId: "test-email-message-id" };
+  }
+};
+
+function validTuitionSubmission(overrides = {}) {
+  return {
+    programme: "Online Tuition",
+    subject: "Maths",
+    childFirstName: "Ada",
+    childLastName: "Learner",
+    gender: "Female",
+    yearGroup: "Year 6",
+    address: "1 Learning Street",
+    childPhone: "07123456789",
+    childEmail: "ada@example.com",
+    specialNeeds: "Extra time and a quiet learning space",
+    guardianName: "Parent",
+    guardianPhone: "0123456789",
+    guardianEmail: "parent@example.com",
+    registrationDate: "2026-12-01",
+    acknowledged: true,
+    ...overrides
+  };
+}
 
 class EmptySessionStore extends session.Store {
   get(_sid, callback) {
@@ -52,7 +80,7 @@ function createTestApp(serviceClient = {
     return { data: [{ total_hits: 1, reset_at: new Date(Date.now() + 60_000).toISOString() }], error: null };
   },
   storage: {}
-}, publicClient = {}, store = new EmptySessionStore(), configOverrides = {}) {
+}, publicClient = {}, store = new EmptySessionStore(), configOverrides = {}, notificationProviders = successfulNotificationProviders) {
   const config = {
     sessionSecret: "a-test-session-secret-with-at-least-32-characters",
     setupToken: "a-test-one-time-token-with-more-than-32-characters",
@@ -61,14 +89,48 @@ function createTestApp(serviceClient = {
     ...configOverrides
   };
   const clients = { publicClient, serviceClient };
-  return app.createApp({ config, clients, sessionStore: store });
+  return app.createApp({ config, clients, sessionStore: store, notificationProviders });
 }
 
 function createMemoryDatabase() {
   const tables = new Map();
   const client = {
-    async rpc() {
-      return { data: [{ total_hits: 1, reset_at: new Date(Date.now() + 60_000).toISOString() }], error: null };
+    async rpc(functionName, parameters = {}) {
+      if (functionName === "ajis_rate_limit_hit") {
+        return { data: [{ total_hits: 1, reset_at: new Date(Date.now() + 60_000).toISOString() }], error: null };
+      }
+      if (functionName === "ajis_submit_tuition_application") {
+        const applications = tables.get("tuition_enquiries") || [];
+        let application = applications.find((row) => row.submission_key === parameters.p_submission_key);
+        if (!application) {
+          application = {
+            id: randomUUID(),
+            reference: `TEST-${randomUUID().slice(0, 8)}`,
+            status: "new",
+            created_at: new Date().toISOString(),
+            ...parameters.p_payload,
+            submission_key: parameters.p_submission_key
+          };
+          applications.push(application);
+          tables.set("tuition_enquiries", applications);
+        }
+        const deliveries = tables.get("tuition_notification_deliveries") || [];
+        for (const channel of ["email"]) {
+          if (!deliveries.some((row) => row.application_id === application.id && row.channel === channel)) {
+            deliveries.push({
+              id: randomUUID(),
+              application_id: application.id,
+              channel,
+              status: "pending",
+              attempts: 0,
+              last_error: null
+            });
+          }
+        }
+        tables.set("tuition_notification_deliveries", deliveries);
+        return { data: application, error: null };
+      }
+      return { data: null, error: { message: "Unknown test RPC." } };
     },
     from(tableName) {
       if (!tables.has(tableName)) tables.set(tableName, []);
@@ -147,6 +209,28 @@ test("public page routes serve the existing frontend", async (t) => {
     assert.equal(response.status, 200, route);
     assert.match(response.headers.get("content-type"), /text\/html/);
   }
+
+  const tuitionScript = await fetch(`${origin}/app.js`);
+  assert.equal(tuitionScript.status, 200);
+  const tuitionSource = await tuitionScript.text();
+  for (const sourceText of [
+    "AJIS TUITION SERVICES",
+    "CLICK TO REGISTER",
+    "https://docs.google.com/forms/d/e/1FAIpQLSfo7YT3ZyhEgLpbCTe6orCuCqQblbXHYLRFlg9VoIKtDKLnPw/viewform?usp=header",
+    "Face 2 Face Tuition",
+    "Special Needs Tuition",
+    "GCSE English/Literature",
+    "Special Needs(physical, emotional or medical)",
+    "I understand the information above"
+  ]) {
+    assert.ok(tuitionSource.includes(sourceText), `Tuition form is missing ${sourceText}`);
+  }
+  const subjectSelect = tuitionSource.match(/<select name="subject" required>([\s\S]*?)<\/select>/)?.[1];
+  assert.ok(subjectSelect, "Tuition form is missing the subject selector.");
+  assert.deepEqual(
+    [...subjectSelect.matchAll(/<option>([^<]+)<\/option>/g)].map(([, option]) => option),
+    ["English", "Maths /English", "Grammar School Prep", "GCSE English/Literature", "SATs Prep", "Maths"]
+  );
 });
 
 test("invalid public submissions are rejected before database access", async (t) => {
@@ -160,7 +244,7 @@ test("invalid public submissions are rejected before database access", async (t)
     body: JSON.stringify({ guardianEmail: "not-an-email", status: "accepted", id: "forged" })
   });
   assert.equal(tuition.status, 400);
-  assert.match((await tuition.json()).error, /programme is required/i);
+  assert.match((await tuition.json()).error, /learning program is required/i);
 
   const consultation = await fetch(`${origin}/api/consultation`, {
     method: "POST",
@@ -169,6 +253,41 @@ test("invalid public submissions are rejected before database access", async (t)
   });
   assert.equal(consultation.status, 400);
   assert.match((await consultation.json()).error, /valid email/i);
+});
+
+test("tuition failure to store does not trigger an email or return a WhatsApp handoff", async (t) => {
+  const database = createMemoryDatabase();
+  const serviceClient = {
+    ...database.client,
+    async rpc(functionName, parameters) {
+      if (functionName === "ajis_submit_tuition_application") {
+        return { data: null, error: { message: "Database unavailable." } };
+      }
+      return database.client.rpc(functionName, parameters);
+    }
+  };
+  let emailAttempts = 0;
+  const server = createTestApp(serviceClient, {}, new EmptySessionStore(), {}, {
+    async sendEmail() {
+      emailAttempts += 1;
+      return { providerMessageId: "should-not-send" };
+    }
+  }).listen(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/tuition`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "Idempotency-Key": "f4214e30-72aa-40df-a19d-a5382c9be6e3"
+    },
+    body: JSON.stringify(validTuitionSubmission())
+  });
+
+  assert.equal(response.status, 503);
+  assert.equal(emailAttempts, 0);
+  assert.equal(database.tables.get("tuition_enquiries")?.length || 0, 0);
+  const errorBody = await response.json();
+  assert.equal("whatsappHandoff" in errorBody, false);
 });
 
 test("admin setup rejects passwords that bcrypt would truncate", async (t) => {
@@ -243,17 +362,7 @@ test("public enquiry routes persist allowlisted fields and generate private meta
   const origin = `http://127.0.0.1:${server.address().port}`;
 
   const tuitionPayload = {
-    programme: "Online Tuition",
-    subject: "Maths",
-    childFirstName: "Ada",
-    childLastName: "Learner",
-    yearGroup: "Year 6",
-    specialNeeds: "No",
-    guardianName: "Parent",
-    guardianPhone: "0123456789",
-    guardianEmail: "parent@example.com",
-    registrationDate: "2026-12-01",
-    acknowledged: true,
+    ...validTuitionSubmission(),
     reference: "FORGED",
     id: "forged-id",
     status: "closed",
@@ -261,10 +370,36 @@ test("public enquiry routes persist allowlisted fields and generate private meta
   };
   const tuition = await fetch(`${origin}/api/tuition`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "Idempotency-Key": "7ef7c2d0-26b6-4d06-b153-1d3b5176d6a1"
+    },
     body: JSON.stringify(tuitionPayload)
   });
   assert.equal(tuition.status, 201);
+  const tuitionResult = await tuition.json();
+  assert.equal(tuitionResult.stored, true);
+  assert.equal(tuitionResult.submittedAt, database.tables.get("tuition_enquiries")[0].created_at);
+  assert.equal(tuitionResult.notifications.email, "accepted");
+  assert.equal(tuitionResult.whatsappHandoff.url.startsWith("https://wa.me/447882665968?text="), true);
+  const whatsappMessage = new URL(tuitionResult.whatsappHandoff.url).searchParams.get("text");
+  for (const answer of [
+    "Ada",
+    "Learner",
+    "Online Tuition",
+    "Maths",
+    "Year 6",
+    "1 Learning Street",
+    "07123456789",
+    "ada@example.com",
+    "Extra time and a quiet learning space",
+    "Parent",
+    "0123456789",
+    "parent@example.com",
+    "I understand the information above: Yes"
+  ]) {
+    assert.ok(whatsappMessage.includes(answer), `WhatsApp handoff is missing ${answer}`);
+  }
   assert.equal(database.tables.get("tuition_enquiries").length, 1);
   const storedTuition = database.tables.get("tuition_enquiries")[0];
   assert.notEqual(storedTuition.id, tuitionPayload.id);
@@ -272,6 +407,10 @@ test("public enquiry routes persist allowlisted fields and generate private meta
   assert.equal(storedTuition.status, "new");
   assert.notEqual(storedTuition.created_at, tuitionPayload.created_at);
   assert.equal("id" in storedTuition, true);
+  assert.deepEqual(
+    database.tables.get("tuition_notification_deliveries").map(({ channel, status, attempts }) => ({ channel, status, attempts })),
+    [{ channel: "email", status: "accepted", attempts: 1 }]
+  );
 
   const consultation = await fetch(`${origin}/api/consultation`, {
     method: "POST",
@@ -288,6 +427,44 @@ test("public enquiry routes persist allowlisted fields and generate private meta
   const storedConsultation = database.tables.get("consultation_enquiries")[0];
   assert.equal(storedConsultation.status, "new");
   assert.notEqual(storedConsultation.created_at, "2000-01-01T00:00:00.000Z");
+});
+
+test("tuition retries reuse the stored application and never resend a notification", async (t) => {
+  const database = createMemoryDatabase();
+  let emailAttempts = 0;
+  const providers = {
+    async sendEmail(application) {
+      emailAttempts += 1;
+      assert.equal(database.tables.get("tuition_enquiries")[0].id, application.id);
+      throw new NotificationProviderError("failed", "Email provider is not configured.");
+    }
+  };
+  const server = createTestApp(database.client, database.client, new EmptySessionStore(), {}, providers).listen(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const submissionKey = "2acf1454-d16f-49d4-b2cb-6d3db179c8bf";
+  const body = validTuitionSubmission({ registrationDate: "" });
+  const submit = () => fetch(`${origin}/api/tuition`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "Idempotency-Key": submissionKey },
+    body: JSON.stringify(body)
+  });
+
+  const first = await submit();
+  const firstResult = await first.json();
+  assert.equal(first.status, 201);
+  assert.equal(firstResult.stored, true);
+  assert.deepEqual(firstResult.notifications, { email: "failed" });
+  assert.match(firstResult.message, /registration is saved/i);
+  assert.equal(firstResult.whatsappHandoff.url.startsWith("https://wa.me/447882665968?text="), true);
+
+  const retry = await submit();
+  const retryResult = await retry.json();
+  assert.equal(retry.status, 201);
+  assert.equal(retryResult.reference, firstResult.reference);
+  assert.deepEqual(retryResult.notifications, { email: "failed" });
+  assert.equal(database.tables.get("tuition_enquiries").length, 1);
+  assert.equal(emailAttempts, 1);
 });
 
 test("admin setup, session, and content APIs use authenticated Supabase-backed records", async (t) => {
@@ -372,20 +549,11 @@ test("admin setup, session, and content APIs use authenticated Supabase-backed r
 
   const savedTuition = await fetch(`${origin}/api/tuition`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      programme: "Online Tuition",
-      subject: "Maths",
-      childFirstName: "Ada",
-      childLastName: "Learner",
-      yearGroup: "Year 6",
-      specialNeeds: "No",
-      guardianName: "Parent",
-      guardianPhone: "0123456789",
-      guardianEmail: "parent@example.com",
-      registrationDate: "2026-12-01",
-      acknowledged: true
-    })
+    headers: {
+      "content-type": "application/json",
+      "Idempotency-Key": "09ec99b9-430f-46a2-bc95-50a6b0c1e682"
+    },
+    body: JSON.stringify(validTuitionSubmission())
   });
   assert.equal(savedTuition.status, 201);
   const savedConsultation = await fetch(`${origin}/api/consultation`, {

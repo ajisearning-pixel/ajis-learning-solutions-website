@@ -1,5 +1,6 @@
 const main = document.querySelector("#main");
 const nav = document.querySelector(".main-nav");
+let tuitionSubmissionKey;
 document.querySelector("#current-year").textContent = new Date().getFullYear();
 
 document.addEventListener("click", (event) => {
@@ -100,66 +101,432 @@ async function renderHome() {
   document.title = "Home | AJIS Learning Solutions";
 }
 
-function renderTuition() {
-  main.innerHTML = page("Begin a Learning Journey Built Around Potential.", "Tuition", `
-    <div class="tuition-hero-bar"><p>Explore tuition programmes and subjects, then send a registration request securely to AJIS.</p><a class="button" href="#tuition-form">Register for Tuition <span aria-hidden="true">↓</span></a></div>
-    <div class="form-layout">
-      <aside class="card">
-        <span class="eyebrow">Learning levels</span>
-        <h2>Tuition programmes</h2>
-        <h3>Key Stage 1</h3><p>All National Curriculum subjects.</p>
-        <h3>Key Stage 2</h3><p>Reading, writing, grammar and mathematics.</p>
-        <h3>Additional tuition</h3>
-        <ul><li>GCSE English Language</li><li>GCSE English Literature</li><li>SATs Preparation</li><li>Grammar School Preparation</li><li>Mathematics</li><li>Maths and English</li><li>English only</li><li>A-Level English</li><li>Literary Analysis and Examination Preparation</li></ul>
-      </aside>
-      <form class="form-panel" id="tuition-form">
-        <span class="eyebrow">WELCOME TO AJIS TUITION</span>
-        <p><strong>Professional tuition tailored to meet individual learner's needs.</strong></p>
-        <div id="tuition-message"></div>
-        <div class="form-grid">
-          <label class="full">Learning programme *
-            <select name="programme" required><option value="">Select one</option><option>Online Tuition</option><option>Face 2 Face Tuition</option><option>Special Needs Tuition</option><option>Other</option></select>
-          </label>
-          <label class="full" id="other-programme" hidden>Programme details *<input name="otherProgramme"></label>
-          <label class="full">Subject *<select name="subject" required><option value="">Select one</option><option>GCSE English Language</option><option>GCSE English Literature</option><option>SATs Preparation</option><option>Grammar School Preparation</option><option>Maths</option><option>Maths and English</option><option>English only</option><option>A-Level English</option><option>Literary Analysis and Examination Preparation</option></select></label>
-          <label>Child's first name *<input name="childFirstName" required></label>
-          <label>Child's last name *<input name="childLastName" required></label>
-          <label>Gender<select name="gender"><option value="">Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label>
-          <label>Year group *<input name="yearGroup" required></label>
-          <label class="full">Child's address<input name="address"></label>
-          <label>Child's phone number<input name="childPhone" type="tel"></label>
-          <label>Child's email address<input name="childEmail" type="email"></label>
-          <label class="full">Special needs *<select name="specialNeeds" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
-          <label>Parent/guardian full name *<input name="guardianName" required></label>
-          <label>Parent/guardian phone number *<input name="guardianPhone" type="tel" required></label>
-          <label class="full">Parent/guardian email address *<input name="guardianEmail" type="email" required></label>
-          <label class="full">Registration date *<input name="registrationDate" type="date" required></label>
-          <label class="full"><span><input name="acknowledged" type="checkbox" value="Yes" required style="width:auto"> I confirm that I have read and understood the registration information, including advance payment requirements and lesson access code arrangements.</span></label>
-          <div class="full"><button class="button" type="submit">Submit application</button></div>
-        </div>
-        <p class="notice">Your booking will be confirmed through <strong>ajis.tuition@gmail.com</strong> within 24 hours. Advance payment and access codes for lesson access will be provided in the confirmation.</p>
-      </form>
-    </div>`);
+const tuitionStepTitles = ["Programme", "Tuition details", "Learner information", "Parent & confirmation"];
+const tuitionGoogleFormUrl = "https://docs.google.com/forms/d/e/1FAIpQLSfo7YT3ZyhEgLpbCTe6orCuCqQblbXHYLRFlg9VoIKtDKLnPw/viewform?usp=header";
 
-  document.querySelector('[name="programme"]').addEventListener("change", (event) => {
-    const other = document.querySelector("#other-programme");
-    other.hidden = event.target.value !== "Other";
-    other.querySelector("input").required = event.target.value === "Other";
-  });
-  document.querySelector('[name="registrationDate"]').value = new Date().toISOString().slice(0,10);
-  document.querySelector("#tuition-form").addEventListener("submit", submitTuition);
+function tuitionReviewMarkup(form) {
+  const read = (name) => {
+    const control = form.elements.namedItem(name);
+    if (!control) return "Not provided";
+    return control.value || "Not provided";
+  };
+  const sections = [
+    {
+      title: "Learning programme",
+      fields: [
+        ["Select Learning program", "programme"],
+        ["Other tuition details", "otherProgramme"]
+      ]
+    },
+    {
+      title: "Tuition details",
+      fields: [
+        ["Select Subject", "subject"],
+        ["Child's Year group or Class", "yearGroup"]
+      ]
+    },
+    {
+      title: "Child Information",
+      fields: [
+        ["First Name", "childFirstName"],
+        ["Last Name", "childLastName"],
+        ["Gender", "gender"],
+        ["Address", "address"],
+        ["Phone", "childPhone"],
+        ["Email", "childEmail"],
+        ["Special Needs (physical, emotional or medical)", "specialNeeds"]
+      ]
+    },
+    {
+      title: "Parent and registration information",
+      fields: [
+        ["Parent's name", "guardianName"],
+        ["Parent's phone number", "guardianPhone"],
+        ["Parent's Email", "guardianEmail"],
+        ["I understand the information above", "acknowledged"],
+        ["Date of registration", "registrationDate"]
+      ]
+    }
+  ];
+
+  return sections.map(({ title, fields }, sectionIndex) => {
+    const visibleFields = fields.filter(([label, name]) =>
+      name !== "otherProgramme" || read("programme") === "Other"
+    );
+    return `<section class="tuition-review-section">
+      <h4>${escapeHtml(title)}</h4>
+      <dl>${visibleFields.map(([label, name]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(read(name))}</dd></div>`).join("")}</dl>
+      <button class="tuition-edit-button" type="button" data-tuition-edit="${sectionIndex}" aria-label="Edit ${escapeHtml(title)}">Edit section</button>
+    </section>`;
+  }).join("");
 }
 
-async function submitTuition(event) {
+function renderTuition() {
+  tuitionSubmissionKey = crypto.randomUUID();
+  document.title = "Tuition | AJIS Learning Solutions";
+  main.innerHTML = `
+    <section class="page tuition-page" id="tuition-dashboard" aria-labelledby="tuition-title">
+      <header class="tuition-hero">
+        <div class="tuition-hero__copy">
+          <span class="eyebrow">AJIS LEARNING SOLUTIONS <i aria-hidden="true"></i> PERSONAL TUITION</span>
+          <h1 id="tuition-title">AJIS TUITION SERVICES</h1>
+          <p class="tuition-hero__lead">Personalised Learning. Better Understanding. Greater Confidence.</p>
+          <p class="tuition-hero__intro">AJIS Learning Solutions provides tuition support designed to help learners strengthen their knowledge, improve academic performance, and develop confidence through personalised learning experiences.</p>
+          <a class="button tuition-register-button" href="#tuition-registration">CLICK TO REGISTER <span aria-hidden="true">→</span></a>
+          <a class="tuition-google-form-link" href="${tuitionGoogleFormUrl}" target="_blank" rel="noopener noreferrer">Prefer the original Google Form? Open it in a new tab.</a>
+        </div>
+        <div class="tuition-hero__visual">
+          <img src="/assets/images/website-updates/learning.jpg" alt="Learner working through a learning activity" width="1600" height="1067" fetchpriority="high">
+        </div>
+      </header>
+
+      <section class="tuition-services" aria-label="Tuition services">
+        <ul class="tuition-service-list">
+          <li><span aria-hidden="true">01</span>Online Tuition</li>
+          <li><span aria-hidden="true">02</span>Face-to-Face Tuition</li>
+          <li><span aria-hidden="true">03</span>Special Needs Tuition</li>
+          <li><span aria-hidden="true">04</span>Other Tuition Options</li>
+        </ul>
+      </section>
+
+      <section class="tuition-registration" id="tuition-registration" aria-labelledby="tuition-registration-title">
+        <div class="tuition-registration__heading">
+          <span class="eyebrow">REGISTRATION</span>
+          <h2 id="tuition-registration-title">Tuition registration</h2>
+          <p>Complete the form below. Your answers are saved securely before the email notification and WhatsApp handoff.</p>
+        </div>
+        <div class="tuition-form-shell">
+          <div class="tuition-progress" aria-label="Registration progress">
+            <ol class="tuition-progress__steps">
+              ${tuitionStepTitles.map((title, index) => `<li data-tuition-progress="${index}">
+                <span class="tuition-progress__marker" aria-hidden="true">${index + 1}</span>
+                <span class="tuition-progress__label">${escapeHtml(title)}</span>
+                <span class="tuition-progress__state">${index === 0 ? "Current" : "Not started"}</span>
+              </li>`).join("")}
+            </ol>
+            <div class="tuition-progress__bar" id="tuition-progress-bar" role="progressbar" aria-label="Registration progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1" aria-valuetext="Step 1 of 4: Programme">
+              <span></span>
+            </div>
+            <p class="tuition-progress__announcement" id="tuition-step-announcement" aria-live="polite">Step 1 of 4 — Programme</p>
+          </div>
+
+          <form class="tuition-form" id="tuition-form" novalidate>
+            <div class="tuition-form__error" id="tuition-step-error" role="alert" aria-live="assertive"></div>
+            <fieldset class="tuition-step" data-tuition-step="0" aria-labelledby="tuition-step-title-0">
+              <legend class="tuition-sr-only">Step 1: Select Learning program</legend>
+              <span class="tuition-step__count">STEP 01 / 04</span>
+              <h3 id="tuition-step-title-0" tabindex="-1">Select Learning program <span aria-hidden="true">*</span></h3>
+              <p class="tuition-step__intro">Choose the tuition option that best suits the learner.</p>
+              <div class="tuition-choice-list">
+                <label class="tuition-choice"><input type="radio" name="programme" value="Online Tuition" required><span>Online Tuition</span></label>
+                <label class="tuition-choice"><input type="radio" name="programme" value="Face 2 Face Tuition" required><span>Face 2 Face Tuition</span></label>
+                <label class="tuition-choice"><input type="radio" name="programme" value="Special Needs Tuition" required><span>Special Needs Tuition</span></label>
+                <label class="tuition-choice"><input type="radio" name="programme" value="Other" required><span>Other:</span></label>
+                <label class="tuition-field tuition-other-programme" id="other-programme" hidden>
+                  <span class="tuition-sr-only">Please specify the other tuition option</span>
+                  <input name="otherProgramme" maxlength="300" autocomplete="off" placeholder="Please specify" aria-label="Other tuition option">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="tuition-step" data-tuition-step="1" aria-labelledby="tuition-step-title-1" hidden>
+              <legend class="tuition-sr-only">Step 2: Tuition details</legend>
+              <span class="tuition-step__count">STEP 02 / 04</span>
+              <h3 id="tuition-step-title-1" tabindex="-1">Tuition details</h3>
+              <div class="tuition-fields">
+                <label class="tuition-field tuition-field--wide">Select Subject: <span aria-hidden="true">*</span>
+                  <select name="subject" required>
+                    <option value="">Choose a subject</option>
+                    <option>English</option><option>Maths /English</option><option>Grammar School Prep</option>
+                    <option>GCSE English/Literature</option><option>SATs Prep</option><option>Maths</option>
+                  </select>
+                </label>
+                <label class="tuition-field tuition-field--wide">Child's Year group or Class
+                  <input name="yearGroup" maxlength="80" autocomplete="off">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="tuition-step" data-tuition-step="2" aria-labelledby="tuition-step-title-2" hidden>
+              <legend class="tuition-sr-only">Step 3: Child Information</legend>
+              <span class="tuition-step__count">STEP 03 / 04</span>
+              <h3 id="tuition-step-title-2" tabindex="-1">Child Information</h3>
+              <p class="tuition-step__intro">Please fill out the learner's information.</p>
+              <div class="tuition-fields">
+                <label class="tuition-field">First Name: <span aria-hidden="true">*</span><input name="childFirstName" maxlength="120" autocomplete="given-name" required></label>
+                <label class="tuition-field">Last Name <span aria-hidden="true">*</span><input name="childLastName" maxlength="120" autocomplete="family-name" required></label>
+                <fieldset class="tuition-fieldset tuition-field tuition-field--wide">
+                  <legend>Gender <span aria-hidden="true">*</span></legend>
+                  <div class="tuition-inline-choices">
+                    <label><input type="radio" name="gender" value="Female" required> Female</label>
+                    <label><input type="radio" name="gender" value="Male" required> Male</label>
+                    <label><input type="radio" name="gender" value="Prefer not to say" required> Prefer not to say</label>
+                  </div>
+                </fieldset>
+                <label class="tuition-field tuition-field--wide">Address <span aria-hidden="true">*</span><input name="address" maxlength="1000" autocomplete="street-address" required></label>
+                <label class="tuition-field">Phone <span aria-hidden="true">*</span><input name="childPhone" maxlength="80" autocomplete="tel" required></label>
+                <label class="tuition-field">Email <span aria-hidden="true">*</span><input name="childEmail" type="email" maxlength="254" autocomplete="email" required></label>
+                <label class="tuition-field tuition-field--wide">Special Needs(physical, emotional or medical) <span aria-hidden="true">*</span>
+                  <textarea name="specialNeeds" maxlength="2000" rows="3" required></textarea>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="tuition-step" data-tuition-step="3" aria-labelledby="tuition-step-title-3" hidden>
+              <legend class="tuition-sr-only">Step 4: Parent and registration information</legend>
+              <span class="tuition-step__count">STEP 04 / 04</span>
+              <h3 id="tuition-step-title-3" tabindex="-1">Parent and registration information</h3>
+              <div class="tuition-fields">
+                <label class="tuition-field">Parent's name <span aria-hidden="true">*</span><input name="guardianName" maxlength="160" autocomplete="name" required></label>
+                <label class="tuition-field">Parent's phone number: <span aria-hidden="true">*</span><input name="guardianPhone" maxlength="80" autocomplete="tel" required></label>
+                <label class="tuition-field tuition-field--wide">Parent's Email: <span aria-hidden="true">*</span><input name="guardianEmail" type="email" maxlength="254" autocomplete="email" required></label>
+              </div>
+              <section class="tuition-registration-info" aria-labelledby="tuition-info-title">
+                <h4 id="tuition-info-title">Registration Information</h4>
+                <p>Thank you for choosing AJIS Tuition. We look forward to working with you/your child to achieve their academic goals. Please read the following information carefully before submitting your application.</p>
+                <p>You will receive a confirmation of your booking and payment details through the email address you have provided in the next 24 hours.</p>
+                <p>All payments must be made in advance. Access codes or centre details/time tables for lessons will be sent to you as soon as your payment is confirmed (Please allow up to 24 hours for this). Lessons can be rescheduled on condition that they are claimed within 2 weeks or forfeited.</p>
+                <p>To access online lessons, learners will need:</p>
+                <ul><li>A table and chair</li><li>A computer or laptop</li><li>zoom app</li><li>Headphones if sharing learning space</li><li>Notebooks, pens, pencils, erasers etc.</li></ul>
+                <p>For lessons in centre, learners will need: Notebooks, pens, pencils, erasers etc.</p>
+                <p>You can reach us on +447853237530 or <a href="mailto:ajis.tuition@gmail.com">ajis.tuition@gmail.com</a>.</p>
+              </section>
+              <div class="tuition-review" id="tuition-review" aria-label="Review your answers"></div>
+              <fieldset class="tuition-fieldset tuition-field tuition-consent">
+                <legend>I understand the information above: <span aria-hidden="true">*</span></legend>
+                <label class="tuition-inline-choice"><input type="radio" name="acknowledged" value="Yes" required> Yes</label>
+              </fieldset>
+              <label class="tuition-field tuition-date-field">Date of registration
+                <input name="registrationDate" type="date">
+              </label>
+            </fieldset>
+
+            <div class="tuition-controls">
+              <button class="tuition-secondary-button" type="button" data-tuition-previous hidden><span aria-hidden="true">←</span> Previous</button>
+              <span class="tuition-controls__spacer"></span>
+              <button class="button tuition-next-button" type="button" data-tuition-next>Continue <span aria-hidden="true">→</span></button>
+              <button class="button tuition-submit-button" type="submit" hidden>Submit application <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+          <section id="tuition-confirmation" class="tuition-confirmation" tabindex="-1" aria-labelledby="tuition-confirmation-title" aria-live="polite" hidden></section>
+        </div>
+      </section>
+    </section>`;
+
+  const form = document.querySelector("#tuition-form");
+  const panels = Array.from(form.querySelectorAll("[data-tuition-step]"));
+  const progressItems = Array.from(document.querySelectorAll("[data-tuition-progress]"));
+  const previousButton = form.querySelector("[data-tuition-previous]");
+  const nextButton = form.querySelector("[data-tuition-next]");
+  const submitButton = form.querySelector(".tuition-submit-button");
+  const stepError = form.querySelector("#tuition-step-error");
+  const progressBar = document.querySelector("#tuition-progress-bar");
+  const stepAnnouncement = document.querySelector("#tuition-step-announcement");
+  let currentStep = 0;
+
+  function updateReview() {
+    const review = document.querySelector("#tuition-review");
+    review.innerHTML = tuitionReviewMarkup(form);
+    review.querySelectorAll("[data-tuition-edit]").forEach((button) => {
+      button.addEventListener("click", () => showStep(Number(button.dataset.tuitionEdit)));
+    });
+  }
+
+  function showStep(index, { focus = true } = {}) {
+    currentStep = index;
+    panels.forEach((panel, panelIndex) => {
+      panel.hidden = panelIndex !== index;
+    });
+    progressItems.forEach((item, itemIndex) => {
+      const completed = itemIndex < index;
+      const current = itemIndex === index;
+      item.classList.toggle("is-complete", completed);
+      item.classList.toggle("is-current", current);
+      item.querySelector(".tuition-progress__marker").textContent = completed ? "✓" : String(itemIndex + 1);
+      item.querySelector(".tuition-progress__state").textContent = current ? "Current" : completed ? "Complete" : "Not started";
+      if (current) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    });
+    const title = tuitionStepTitles[index];
+    stepAnnouncement.textContent = `Step ${index + 1} of ${panels.length} — ${title}`;
+    progressBar.setAttribute("aria-valuenow", String(index + 1));
+    progressBar.setAttribute("aria-valuetext", `Step ${index + 1} of ${panels.length}: ${title}`);
+    progressBar.querySelector("span").style.width = `${((index + 1) / panels.length) * 100}%`;
+    previousButton.hidden = index === 0;
+    nextButton.hidden = index === panels.length - 1;
+    submitButton.hidden = index !== panels.length - 1;
+    stepError.textContent = "";
+    if (index === panels.length - 1) updateReview();
+    if (focus) panels[index].querySelector("h3").focus({ preventScroll: true });
+  }
+
+  function validatePanel(panel) {
+    const invalid = Array.from(panel.querySelectorAll("input, select, textarea"))
+      .find((field) => !field.checkValidity());
+    if (!invalid) return true;
+    stepError.textContent = "Please complete the required information and correct any highlighted fields to continue.";
+    invalid.focus();
+    invalid.reportValidity();
+    return false;
+  }
+
+  function validateApplication() {
+    for (let index = 0; index < panels.length; index += 1) {
+      const invalid = Array.from(panels[index].querySelectorAll("input, select, textarea"))
+        .find((field) => !field.checkValidity());
+      if (!invalid) continue;
+      showStep(index);
+      stepError.textContent = "Please complete the required information and correct any highlighted fields before submitting.";
+      invalid.focus();
+      invalid.reportValidity();
+      return false;
+    }
+    return true;
+  }
+
+  form.querySelectorAll('[name="programme"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      const other = form.querySelector("#other-programme");
+      const isOther = form.querySelector('[name="programme"]:checked')?.value === "Other";
+      other.hidden = !isOther;
+      other.querySelector("input").required = isOther;
+    });
+  });
+  form.addEventListener("change", () => {
+    if (currentStep === panels.length - 1) updateReview();
+  });
+  previousButton.addEventListener("click", () => showStep(currentStep - 1));
+  nextButton.addEventListener("click", () => {
+    if (validatePanel(panels[currentStep])) showStep(currentStep + 1);
+  });
+  form.addEventListener("submit", (event) => submitTuition(event, { validateApplication }));
+  showStep(0, { focus: false });
+}
+
+function emailNotificationDescription(status) {
+  if (status === "accepted") return "The email provider accepted the notification. Final delivery is not confirmed.";
+  if (status === "failed") return "Email could not be sent. Your registration is saved; please contact AJIS directly.";
+  if (status === "sending") return "The email notification is being processed.";
+  return "The email outcome could not be confirmed. Your registration is saved.";
+}
+
+function renderTuitionConfirmation(result, { whatsappOpened = false } = {}) {
+  const emailStatus = result.notifications?.email || "unknown";
+  const handoff = result.whatsappHandoff;
+  const submittedAt = result.submittedAt && !Number.isNaN(new Date(result.submittedAt).valueOf())
+    ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(result.submittedAt)) + " UTC"
+    : "Recorded by AJIS";
+  const whatsappControl = handoff?.url
+    ? `<a class="button tuition-whatsapp-button" href="${escapeHtml(handoff.url)}" target="_blank" rel="noopener noreferrer">Open WhatsApp message <span aria-hidden="true">↗</span></a>
+       <p class="tuition-whatsapp-note">${whatsappOpened ? "WhatsApp is open with your message ready. Review it and tap Send when you are ready." : "Open WhatsApp to review the pre-filled message, then tap Send. No message is sent automatically."}</p>`
+    : `<p class="tuition-whatsapp-note">Your message is too long to open as a pre-filled WhatsApp link. Copy the complete message below, then paste it into WhatsApp.</p>
+       <textarea id="tuition-whatsapp-message" class="tuition-whatsapp-message" readonly rows="10" aria-label="Complete WhatsApp registration message">${escapeHtml(handoff?.message || "")}</textarea>
+       <p id="tuition-copy-status" role="status" aria-live="polite"></p>
+       <div class="tuition-whatsapp-actions"><button class="tuition-secondary-button" type="button" data-copy-whatsapp>Copy complete message</button><a class="tuition-secondary-button" href="https://wa.me/447882665968" target="_blank" rel="noopener noreferrer">Open WhatsApp</a></div>`;
+
+  return `<div class="tuition-confirmation__mark" aria-hidden="true">✓</div>
+    <span class="eyebrow">REGISTRATION SAVED</span>
+    <h3 id="tuition-confirmation-title" tabindex="-1">Thank you. Your registration was saved successfully.</h3>
+    <p class="tuition-confirmation__lead">Your information has been stored securely. The email and WhatsApp handoff statuses are shown below.</p>
+    <div class="tuition-reference-card">
+      <span>APPLICATION REFERENCE</span>
+      <strong>${escapeHtml(result.reference)}</strong>
+      <small>Submitted ${escapeHtml(submittedAt)}</small>
+    </div>
+    <section class="tuition-confirmation__status" aria-labelledby="tuition-email-status-title">
+      <h4 id="tuition-email-status-title">Email notification</h4>
+      <p>${escapeHtml(emailNotificationDescription(emailStatus))}</p>
+      ${emailStatus === "failed" ? '<p><a href="mailto:ajis.tuition@gmail.com">Email AJIS tuition directly</a></p>' : ""}
+    </section>
+    <section class="tuition-confirmation__whatsapp" aria-labelledby="tuition-whatsapp-title">
+      <h4 id="tuition-whatsapp-title">WhatsApp handoff</h4>
+      ${whatsappControl}
+    </section>
+    <p class="tuition-confirmation__fineprint">WhatsApp will not send anything until you review the message and manually tap Send.</p>`;
+}
+
+async function submitTuition(event, { validateApplication } = {}) {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget;
+  if (validateApplication && !validateApplication()) return;
+  const data = Object.fromEntries(new FormData(form));
   data.acknowledged = data.acknowledged === "Yes";
-  const box = document.querySelector("#tuition-message");
-  box.innerHTML = `<div class="notice">Submitting…</div>`;
-  const response = await fetch("/api/tuition", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(data) });
-  const result = await response.json();
-  box.innerHTML = `<div class="notice ${response.ok ? "success":"error"}">${escapeHtml(result.message || result.error)}</div>`;
-  if (response.ok) event.currentTarget.reset();
+  const message = form.querySelector("#tuition-step-error");
+  const submitButton = form.querySelector(".tuition-submit-button");
+  const previousButton = form.querySelector("[data-tuition-previous]");
+  const whatsappTab = window.open("about:blank", "_blank");
+  if (whatsappTab) {
+    whatsappTab.opener = null;
+    whatsappTab.document.title = "AJIS tuition registration";
+    const status = whatsappTab.document.createElement("p");
+    status.textContent = "Your registration is being saved. WhatsApp will open here after it is confirmed.";
+    status.style.cssText = "font:16px sans-serif;margin:3rem auto;max-width:36rem;padding:0 1rem;color:#183b35";
+    whatsappTab.document.body.replaceChildren(status);
+  }
+  submitButton.disabled = true;
+  previousButton.disabled = true;
+  submitButton.setAttribute("aria-busy", "true");
+  submitButton.textContent = "Saving registration…";
+  message.textContent = "Saving your registration securely and preparing the email notification. Please keep this page open.";
+  let response;
+  let result;
+  try {
+    response = await fetch("/api/tuition", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": tuitionSubmissionKey },
+      body: JSON.stringify(data)
+    });
+    result = await response.json();
+  } catch {
+    whatsappTab?.close();
+    submitButton.disabled = false;
+    previousButton.disabled = false;
+    submitButton.removeAttribute("aria-busy");
+    submitButton.innerHTML = 'Submit registration <span aria-hidden="true">→</span>';
+    message.textContent = "We could not confirm the save. Your answers are retained; retrying will not create a duplicate registration.";
+    return;
+  }
+
+  if (!response.ok || result.stored !== true || !result.reference || !result.whatsappHandoff) {
+    whatsappTab?.close();
+    submitButton.disabled = false;
+    previousButton.disabled = false;
+    submitButton.removeAttribute("aria-busy");
+    submitButton.innerHTML = 'Submit registration <span aria-hidden="true">→</span>';
+    message.textContent = response.ok
+      ? "We could not confirm that the registration was saved. Your answers are retained; please retry."
+      : result.message || result.error || "Your registration could not be saved. Your answers are retained.";
+    return;
+  }
+
+  let whatsappOpened = false;
+  if (whatsappTab && result.whatsappHandoff.url) {
+    try {
+      whatsappTab.location.replace(result.whatsappHandoff.url);
+      whatsappOpened = true;
+    } catch {
+      whatsappTab.close();
+    }
+  } else {
+    whatsappTab?.close();
+  }
+  form.hidden = true;
+  const confirmation = document.querySelector("#tuition-confirmation");
+  confirmation.innerHTML = renderTuitionConfirmation(result, { whatsappOpened });
+  confirmation.hidden = false;
+  confirmation.querySelector("[data-copy-whatsapp]")?.addEventListener("click", async () => {
+    const whatsappMessage = confirmation.querySelector("#tuition-whatsapp-message");
+    const copyStatus = confirmation.querySelector("#tuition-copy-status");
+    try {
+      await navigator.clipboard.writeText(whatsappMessage.value);
+      copyStatus.textContent = "Complete message copied. Paste it into the AJIS WhatsApp chat.";
+    } catch {
+      whatsappMessage.focus();
+      whatsappMessage.select();
+      copyStatus.textContent = "Copy the selected message, then paste it into the AJIS WhatsApp chat.";
+    }
+  });
+  confirmation.querySelector("h3").focus({ preventScroll: true });
 }
 
 function renderTraining() {
