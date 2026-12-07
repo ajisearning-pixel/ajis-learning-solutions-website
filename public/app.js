@@ -175,9 +175,10 @@ function renderTuition() {
           <a class="button tuition-register-button" href="#tuition-registration">CLICK TO REGISTER <span aria-hidden="true">→</span></a>
           <a class="tuition-google-form-link" href="${tuitionGoogleFormUrl}" target="_blank" rel="noopener noreferrer">Prefer the original Google Form? Open it in a new tab.</a>
         </div>
-        <div class="tuition-hero__visual">
-          <img src="/assets/images/website-updates/learning.jpg" alt="Learner working through a learning activity" width="1600" height="1067" fetchpriority="high">
-        </div>
+        <figure class="tuition-hero__visual">
+          <img src="/assets/images/website-updates/tuition-student-orientation.jpg" alt="A diverse group of university student interns standing together at a summer orientation." width="1600" height="1200" fetchpriority="high">
+          <figcaption class="tuition-photo-credit">Student interns at summer orientation, USDA Headquarters · Photo: USDAgov / Paul Sale · <a href="https://commons.wikimedia.org/wiki/File:USDA-HEP-CAMP_Internship_Summer_2024_Orientation_(20240529-USDA-OSEC-PAS-0478).jpg" target="_blank" rel="noopener noreferrer">Public-domain source</a></figcaption>
+        </figure>
       </header>
 
       <section class="tuition-services" aria-label="Tuition services">
