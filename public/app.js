@@ -1,7 +1,49 @@
 const main = document.querySelector("#main");
 const nav = document.querySelector(".main-nav");
+const appScriptPath = new URL(document.querySelector('script[src$="/app.js"]')?.getAttribute("src") || "/app.js", location.origin).pathname;
+const appBasePath = appScriptPath.replace(/\/app\.js$/, "").replace(/\/$/, "");
 let tuitionSubmissionKey;
 document.querySelector("#current-year").textContent = new Date().getFullYear();
+
+function normalizeRoute(path) {
+  let pathname = new URL(path, location.origin).pathname;
+  if (appBasePath && (pathname === appBasePath || pathname.startsWith(`${appBasePath}/`))) {
+    pathname = pathname.slice(appBasePath.length) || "/";
+  }
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+function updateNavigation(path) {
+  const route = normalizeRoute(path);
+  const founderRoute = String.fromCharCode(47) + "about-founder";
+  const servicesRoute = String.fromCharCode(47) + "our-services";
+  let founderLink = Array.from(nav.querySelectorAll("a[data-route]"))
+    .find((link) => normalizeRoute(link.dataset.route) === founderRoute);
+
+  if (route === "/") {
+    founderLink?.remove();
+    nav.classList.remove("main-nav--with-founder");
+  } else {
+    if (!founderLink) {
+      founderLink = document.createElement("a");
+      founderLink.href = "/about-founder";
+      founderLink.dataset.route = "/about-founder";
+      founderLink.textContent = "About the Founder";
+      const servicesLink = Array.from(nav.querySelectorAll("a[data-route]"))
+        .find((link) => normalizeRoute(link.dataset.route) === servicesRoute);
+      if (servicesLink) servicesLink.after(founderLink);
+      else nav.append(founderLink);
+    }
+    nav.classList.add("main-nav--with-founder");
+  }
+
+  nav.querySelectorAll("a[data-route]").forEach((link) => {
+    const current = normalizeRoute(link.dataset.route) === route;
+    link.classList.toggle("active", current);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+}
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a");
@@ -15,12 +57,13 @@ document.addEventListener("click", (event) => {
 
 function navigate(path, replace = false) {
   if (location.pathname !== path) history[replace ? "replaceState" : "pushState"]({}, "", path);
-  document.body.classList.toggle("home-page", path === "/");
-  document.querySelectorAll(".main-nav a").forEach((link) => link.classList.toggle("active", link.dataset.route === path));
+  const route = normalizeRoute(path);
+  document.body.classList.toggle("home-page", route === "/");
+  updateNavigation(route);
   window.scrollTo(0, 0);
-  render(path);
+  render(route);
 }
-window.addEventListener("popstate", () => render(location.pathname));
+window.addEventListener("popstate", () => navigate(location.pathname, true));
 
 function page(title, eyebrow, body) {
   document.title = `${title} | AJIS Learning Solutions`;
@@ -172,13 +215,41 @@ function renderTuition() {
           <h1 id="tuition-title">AJIS TUITION SERVICES</h1>
           <p class="tuition-hero__lead">Personalised Learning. Better Understanding. Greater Confidence.</p>
           <p class="tuition-hero__intro">AJIS Learning Solutions provides tuition support designed to help learners strengthen their knowledge, improve academic performance, and develop confidence through personalised learning experiences.</p>
-          <a class="button tuition-register-button" href="#tuition-registration">CLICK TO REGISTER <span aria-hidden="true">→</span></a>
+          <button class="button tuition-register-button" type="button" data-tuition-start aria-expanded="false" aria-controls="tuition-registration">CLICK TO REGISTER <span aria-hidden="true">→</span></button>
           <a class="tuition-google-form-link" href="${tuitionGoogleFormUrl}" target="_blank" rel="noopener noreferrer">Prefer the original Google Form? Open it in a new tab.</a>
         </div>
-        <figure class="tuition-hero__visual">
-          <img src="/assets/images/website-updates/tuition-student-orientation.jpg" alt="A diverse group of university student interns standing together at a summer orientation." width="1600" height="1200" fetchpriority="high">
-          <figcaption class="tuition-photo-credit">Student interns at summer orientation, USDA Headquarters · Photo: USDAgov / Paul Sale · <a href="https://commons.wikimedia.org/wiki/File:USDA-HEP-CAMP_Internship_Summer_2024_Orientation_(20240529-USDA-OSEC-PAS-0478).jpg" target="_blank" rel="noopener noreferrer">Public-domain source</a></figcaption>
-        </figure>
+        <div class="tuition-hero__visual" data-tuition-carousel role="region" aria-roledescription="carousel" aria-label="Adult learners and professional education">
+          <div class="tuition-hero__slides">
+            <figure class="tuition-hero__slide" data-tuition-slide="0" data-slide-title="Student interns at summer orientation" aria-label="1 of 5">
+              <img src="/assets/images/website-updates/tuition-student-orientation.jpg" alt="A diverse group of adult university student interns at a summer orientation." width="1600" height="1200" fetchpriority="high">
+              <figcaption class="tuition-photo-credit">Student interns at summer orientation, USDA Headquarters · USDAgov / Paul Sale · Public domain · <a href="https://commons.wikimedia.org/wiki/File:USDA-HEP-CAMP_Internship_Summer_2024_Orientation_(20240529-USDA-OSEC-PAS-0478).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+            </figure>
+            <figure class="tuition-hero__slide" data-tuition-slide="1" data-slide-title="University students in class" aria-label="2 of 5" hidden>
+              <img src="/assets/images/website-updates/tulane-classroom-2010.jpg" alt="Adult university students attending an anthropology class at Tulane University." width="1920" height="1271" loading="lazy" decoding="async">
+              <figcaption class="tuition-photo-credit">Classroom in Dinwiddie Hall, Tulane University, 2010 · Tulane Public Relations · <a href="https://commons.wikimedia.org/wiki/File:Classroom_in_Dinwiddie_Hall,_Tulane_University,_November_2010.jpg" target="_blank" rel="noopener noreferrer">Source</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a></figcaption>
+            </figure>
+            <figure class="tuition-hero__slide" data-tuition-slide="2" data-slide-title="Graduate students on a university visit" aria-label="3 of 5" hidden>
+              <img src="/assets/images/website-updates/tuition-graduate-students.jpg" alt="Adult graduate students and hosts outside a U.S. Navy medical facility." width="1280" height="835" loading="lazy" decoding="async">
+              <figcaption class="tuition-photo-credit">Graduate students on a university visit, Yokosuka, 2025 · U.S. Navy / AI HAZAMA · Public domain · <a href="https://commons.wikimedia.org/wiki/File:USNMRTC_Yokosuka_Hosts_Tour_for_St_Luke’s_International_University_Graduate_Students_(8839178).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+            </figure>
+            <figure class="tuition-hero__slide" data-tuition-slide="3" data-slide-title="Educators at a professional development session" aria-label="4 of 5" hidden>
+              <img src="/assets/images/website-updates/training-educators-workshop.jpg" alt="Adult educators taking notes during a professional development session." width="1280" height="854" loading="lazy" decoding="async">
+              <figcaption class="tuition-photo-credit">Educators' professional development day, Ramstein Air Base, 2025 · U.S. Air Force / Senior Airman Tabatha Chapman · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Ramstein_Child_and_Youth_Program_educators_gain_professional_development_with_workshops_(8959495).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+            </figure>
+            <figure class="tuition-hero__slide" data-tuition-slide="4" data-slide-title="Professional learning facilitator" aria-label="5 of 5" hidden>
+              <img src="/assets/images/website-updates/consultation-educator-session.jpg" alt="An adult facilitator speaking with professional development participants." width="1280" height="854" loading="lazy" decoding="async">
+              <figcaption class="tuition-photo-credit">Professional learning session, Ramstein Air Base, 2025 · U.S. Air Force / Senior Airman Tabatha Chapman · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Ramstein_Child_and_Youth_Program_educators_gain_professional_development_with_workshops_(8959494).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+            </figure>
+          </div>
+          <div class="tuition-hero__controls">
+            <button type="button" class="tuition-hero__arrow tuition-hero__arrow--previous" data-tuition-slide-previous aria-label="Show previous photo">←</button>
+            <span class="tuition-hero__slide-status" data-tuition-slide-status aria-live="polite">Photo 1 of 5: Student interns at summer orientation</span>
+            <div class="tuition-hero__dots" role="group" aria-label="Choose a photo">
+              ${Array.from({length:5},(_,index)=>`<button type="button" data-tuition-slide-to="${index}" aria-label="Show photo ${index+1}" ${index===0?'aria-current="true"':""}></button>`).join("")}
+            </div>
+            <button type="button" class="tuition-hero__arrow tuition-hero__arrow--next" data-tuition-slide-next aria-label="Show next photo">→</button>
+          </div>
+        </div>
       </header>
 
       <section class="tuition-services" aria-label="Tuition services">
@@ -190,10 +261,10 @@ function renderTuition() {
         </ul>
       </section>
 
-      <section class="tuition-registration" id="tuition-registration" aria-labelledby="tuition-registration-title">
+      <section class="tuition-registration" id="tuition-registration" aria-labelledby="tuition-registration-title" hidden>
         <div class="tuition-registration__heading">
           <span class="eyebrow">REGISTRATION</span>
-          <h2 id="tuition-registration-title">Tuition registration</h2>
+          <h2 id="tuition-registration-title" tabindex="-1">Tuition registration</h2>
           <p>Complete the form below. Your answers are saved securely before the email notification and WhatsApp handoff.</p>
         </div>
         <div class="tuition-form-shell">
@@ -313,6 +384,46 @@ function renderTuition() {
         </div>
       </section>
     </section>`;
+
+  const registration = main.querySelector("#tuition-registration");
+  const carousel = main.querySelector("[data-tuition-carousel]");
+  const slides = Array.from(carousel.querySelectorAll("[data-tuition-slide]"));
+  const slideDots = Array.from(carousel.querySelectorAll("[data-tuition-slide-to]"));
+  const slideStatus = carousel.querySelector("[data-tuition-slide-status]");
+  let activeSlide = 0;
+  function showTuitionSlide(index) {
+    activeSlide = (index + slides.length) % slides.length;
+    slides.forEach((slide, slideIndex) => {
+      slide.hidden = slideIndex !== activeSlide;
+    });
+    slideDots.forEach((dot, dotIndex) => {
+      if (dotIndex === activeSlide) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+    });
+    slideStatus.textContent = `Photo ${activeSlide + 1} of ${slides.length}: ${slides[activeSlide].dataset.slideTitle}`;
+  }
+  carousel.querySelector("[data-tuition-slide-previous]").addEventListener("click", () => showTuitionSlide(activeSlide - 1));
+  carousel.querySelector("[data-tuition-slide-next]").addEventListener("click", () => showTuitionSlide(activeSlide + 1));
+  slideDots.forEach((dot) => dot.addEventListener("click", () => showTuitionSlide(Number(dot.dataset.tuitionSlideTo))));
+  carousel.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      showTuitionSlide(activeSlide - 1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      showTuitionSlide(activeSlide + 1);
+    }
+  });
+
+  main.querySelector("[data-tuition-start]").addEventListener("click", () => {
+    registration.hidden = false;
+    main.querySelector("[data-tuition-start]").setAttribute("aria-expanded", "true");
+    registration.scrollIntoView({
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start"
+    });
+    registration.querySelector("h2").focus({ preventScroll: true });
+  });
 
   const form = document.querySelector("#tuition-form");
   const panels = Array.from(form.querySelectorAll("[data-tuition-step]"));
@@ -531,59 +642,199 @@ async function submitTuition(event, { validateApplication } = {}) {
 }
 
 function renderTraining() {
+  const programmes = [
+    ["Inclusive practice","Approaches that recognise difference and remove barriers to learning."],
+    ["Early Years learning","Purposeful early learning, curriculum awareness and developmentally appropriate practice."],
+    ["Literacy development","Evidence-informed strategies for language, reading and literacy growth."],
+    ["Curriculum and learning design","Coherent programmes aligned with learner needs and organisational goals."],
+    ["Learner support","Inclusive systems for identifying needs and improving learner outcomes."]
+  ];
   main.innerHTML = page("Professional Training", "Training", `
-    <div class="feature-panel"><div class="feature-copy">
-      <span class="eyebrow">Staff Training • Professional Development • Community Learning</span>
-      <p class="lead">AJIS provides practical, purposeful training for educators, schools, school teams, organisations and communities.</p>
-      <a class="button" href="/consultation">Enquire About Training <span aria-hidden="true">→</span></a>
-    </div><img class="feature-image" src="/assets/images/website-updates/workshop.jpg" alt="Professional learning workshop"></div>
-    <div class="grid grid-3" style="margin-top:16px">
-      <article class="card"><span class="card-kicker">01 / Practice</span><h3>Inclusive practice</h3><p>Approaches that recognise difference and remove barriers to learning.</p></article>
-      <article class="card"><span class="card-kicker">02 / Foundations</span><h3>Early Years learning</h3><p>Purposeful early learning, curriculum awareness and developmentally appropriate practice.</p></article>
-      <article class="card"><span class="card-kicker">03 / Literacy</span><h3>Literacy development</h3><p>Evidence-informed strategies for language, reading and literacy growth.</p></article>
-      <article class="card"><span class="card-kicker">04 / Design</span><h3>Curriculum and learning design</h3><p>Coherent programmes aligned with learner needs and organisational goals.</p></article>
-      <article class="card"><span class="card-kicker">05 / Outcomes</span><h3>Learner support</h3><p>Inclusive systems for identifying needs and improving learner outcomes.</p></article>
-      <article class="card card--highlight"><span class="card-kicker">Working together</span><h3>Confident teams. Better learning.</h3><p>Practical learning that strengthens professional confidence and supports lasting outcomes.</p></article>
+    <div class="training-page">
+      <section class="training-hero" aria-labelledby="training-hero-title">
+        <div class="training-hero__copy">
+          <span class="eyebrow">Staff Training • Professional Development • Community Learning</span>
+          <h2 id="training-hero-title">Practical learning for stronger educational practice.</h2>
+          <p class="lead">AJIS provides practical, purposeful training for educators, schools, school teams, organisations and communities.</p>
+          <ul class="training-audiences" aria-label="Who training is for">
+            <li>Educators</li><li>Schools and teams</li><li>Organisations</li><li>Communities</li>
+          </ul>
+          <a class="button" href="/consultation">Enquire About Training <span aria-hidden="true">→</span></a>
+        </div>
+        <figure class="training-hero__visual">
+          <img src="/assets/images/website-updates/training-educators-workshop.jpg" alt="Adult educators taking notes during a professional development session" width="1280" height="854" fetchpriority="high">
+          <figcaption>Illustrative photo: educators at a professional development day, Ramstein Air Base, 2025. U.S. Air Force / Senior Airman Tabatha Chapman · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Ramstein_Child_and_Youth_Program_educators_gain_professional_development_with_workshops_(8959495).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+        </figure>
+      </section>
+      <section class="training-programmes" aria-labelledby="training-programmes-title">
+        <div class="section-heading">
+          <span class="eyebrow">Training areas</span>
+          <h2 id="training-programmes-title">Learning shaped around practice</h2>
+          <p>Explore the focus areas currently offered by AJIS.</p>
+        </div>
+        <div class="grid grid-3 training-grid">${programmes.map(([title,description],index)=>`<article class="card training-card">
+          <span class="card-kicker">${String(index+1).padStart(2,"0")} / ${["Practice","Foundations","Literacy","Design","Outcomes"][index]}</span>
+          <h3>${escapeHtml(title)}</h3>
+          <details class="training-card__details"><summary>Explore this focus area <span aria-hidden="true">+</span></summary>
+            <p>${escapeHtml(description)}</p>
+            <a class="text-link" href="/consultation">Ask about this training <span aria-hidden="true">→</span></a>
+          </details>
+        </article>`).join("")}</div>
+        <aside class="training-card training-card--closing">
+          <span class="card-kicker">Working together</span><h3>Confident teams. Better learning.</h3>
+          <p>Practical learning that strengthens professional confidence and supports lasting outcomes.</p>
+          <a class="button" href="/consultation">Discuss your training needs <span aria-hidden="true">→</span></a>
+        </aside>
+      </section>
     </div>`);
 }
 
 function renderConsultation() {
   main.innerHTML = page("Educational & Organisational Consultation", "Consultation", `
-    <div class="form-layout">
-      <aside class="card consultation-card"><span class="eyebrow">A thoughtful partner in progress</span><h2>Expert insight for leaders and organisations</h2><p>We help education professionals and organisations make sense of complex learning challenges and shape practical next steps.</p><ul><li>School and organisational leaders</li><li>Educational professionals</li><li>Organisations seeking expert insight</li></ul><p>Support can focus on inclusion, literacy, curriculum, learning design, learner support and professional practice.</p><div class="consultation-image"><img src="/assets/images/website-updates/classroom.jpg" alt="Collaborative learning and education"></div></aside>
-      <form class="form-panel" id="consultation-form">
-        <span class="eyebrow">Let's explore what you need</span><h2>Book a consultation</h2><p>Tell us a little about your organisation and the support you are looking for.</p><div id="consultation-message"></div>
+    <div class="consultation-page">
+      <section class="consultation-overview" aria-labelledby="consultation-overview-title">
+        <span class="eyebrow">A thoughtful partner in progress</span>
+        <h2 id="consultation-overview-title">Expert insight for leaders and organisations</h2>
+        <p>We help education professionals and organisations make sense of complex learning challenges and shape practical next steps.</p>
+        <ul class="consultation-audiences">
+          <li>School and organisational leaders</li>
+          <li>Educational professionals</li>
+          <li>Organisations seeking expert insight</li>
+        </ul>
+        <p>Support can focus on inclusion, literacy, curriculum, learning design, learner support and professional practice.</p>
+        <div class="consultation-focus" aria-label="Consultation focus areas">
+          <span>Inclusion</span><span>Literacy</span><span>Curriculum</span>
+          <span>Learning design</span><span>Learner support</span><span>Professional practice</span>
+        </div>
+        <figure class="consultation-image">
+          <img src="/assets/images/website-updates/consultation-educator-session.jpg" alt="An adult facilitator speaking with professional development participants" width="1280" height="854" loading="lazy" decoding="async">
+          <figcaption>Illustrative photo: a professional learning session at Ramstein Air Base, 2025. U.S. Air Force / Senior Airman Tabatha Chapman · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Ramstein_Child_and_Youth_Program_educators_gain_professional_development_with_workshops_(8959494).jpg" target="_blank" rel="noopener noreferrer">Source</a></figcaption>
+        </figure>
+      </section>
+      <form class="form-panel consultation-form" id="consultation-form" aria-labelledby="consultation-form-title">
+        <div class="consultation-form__heading">
+          <span class="eyebrow">Let's explore what you need</span>
+          <h2 id="consultation-form-title">Book a consultation</h2>
+          <p>Tell us a little about your organisation and the support you are looking for.</p>
+        </div>
+        <div id="consultation-message" role="status" aria-live="polite"></div>
         <div class="form-grid">
           <label>Full name *<input name="name" required></label>
           <label>Email address *<input name="email" type="email" required></label>
           <label class="full">Organisation<input name="organisation"></label>
           <label class="full">How can AJIS support you? *<textarea name="message" required></textarea></label>
-          <div class="full"><button class="button" type="submit">Send enquiry</button></div>
+          <div class="full"><button class="button" type="submit">Send enquiry <span aria-hidden="true">→</span></button></div>
         </div>
       </form>
     </div>`);
   document.querySelector("#consultation-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const response = await fetch("/api/consultation",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
-    const result = await response.json();
-    document.querySelector("#consultation-message").innerHTML = `<div class="notice ${response.ok?"success":"error"}">${escapeHtml(result.message||result.error)}</div>`;
-    if (response.ok) event.currentTarget.reset();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    const message = document.querySelector("#consultation-message");
+    const data = Object.fromEntries(new FormData(form));
+    button.disabled = true;
+    message.textContent = "";
+    try {
+      const response = await fetch("/api/consultation",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify(data)});
+      const result = await response.json();
+      const text = result.message || result.error || (response.ok ? "Thank you. Your enquiry has been received." : "We could not submit your enquiry. Please try again.");
+      message.innerHTML = `<div class="notice ${response.ok?"success":"error"}">${escapeHtml(text)}</div>`;
+      if (response.ok) form.reset();
+    } catch (error) {
+      message.innerHTML = `<div class="notice error">${escapeHtml("We could not confirm that your enquiry was received. Please try again or email ajis.tuition@gmail.com.")}</div>`;
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
 async function renderInsights() {
   let articles = [];
-  try { articles = await (await fetch("/api/blog")).json(); } catch (_) {}
+  let loadError = false;
+  try {
+    const response = await fetch("/api/blog");
+    if (!response.ok) throw new Error(`Insights request failed with status ${response.status}`);
+    articles = await response.json();
+  } catch (error) {
+    loadError = true;
+    console.error("Unable to load AJIS Insights articles.", error);
+  }
+  if (!Array.isArray(articles)) articles = [];
+  const isEditorialFallback = articles.length === 0;
+  if (isEditorialFallback) {
+    articles = [
+      {
+        category:"General guidance",
+        title:"Build a learning routine that fits adult life",
+        description:"A practical way to make room for learning alongside work, family and other commitments.",
+        body:"Start with a clear, practical goal, such as completing one module or becoming comfortable with one workplace process.\n\nChoose a regular weekly window that fits your existing commitments. A manageable, repeatable plan can be easier to keep than an ambitious schedule that leaves no room for change.\n\nKeep your materials in one place, note questions as they arise and review what you can apply after each session.\n\nIf you need support, discuss a format that fits your availability and access needs."
+      },
+      {
+        category:"General guidance",
+        title:"A practical checklist for planning staff training",
+        description:"Use a clear need, an observable outcome and time to practise as a starting point for a session.",
+        body:"Start from a real task or challenge participants need to handle.\n\nDescribe what people should be able to do after the session in clear, observable language.\n\nUse a scenario or activity that mirrors the work, allow time to try it and collect questions.\n\nAgree what follow-up resource or conversation could help people use the learning in their role.\n\nReview what worked and what still needs support."
+      },
+      {
+        category:"General guidance",
+        title:"Make learning materials easier to use",
+        description:"Small choices in structure and presentation can make information clearer to navigate.",
+        body:"Use clear headings, short paragraphs, plain language and consistent formatting. Check that colour contrast is readable and that images have useful alternative text.\n\nFor live sessions, make materials available in advance where possible. Explain activities in both spoken and written form, and allow time for people to read and respond.\n\nAsk participants what helps them access the content, then use that feedback when preparing the next version."
+      }
+    ];
+  }
   main.innerHTML = page("Insights", "Ideas and resources for brighter learning", `
-    <div class="insights-intro"><div><p class="lead">Thoughtful educational advice, current perspectives and practical resources for families, learners and education communities.</p></div><div class="insights-tags"><span>Parents & carers</span><span>Schools & teachers</span><span>Learners</span><span>Organisations</span></div></div>
-    ${articles.length ? `<div class="article-grid">${articles.map(articleTemplate).join("")}</div>` : `<div class="insights-empty"><img src="/assets/images/website-updates/learning.jpg" alt="Learners building knowledge together"><div><span class="eyebrow">A growing library</span><h2>Ideas for learning, shared with purpose.</h2><p>Articles, educational advice and video resources will be added here. Visit again to discover new perspectives from AJIS.</p></div></div>`}`);
+    <div class="insights-page">
+      <div class="insights-intro">
+        <div><p class="lead">Thoughtful educational advice, current perspectives and practical resources for families, learners and education communities.</p></div>
+        <div class="insights-tags" aria-label="Resources for"><span>Parents & carers</span><span>Schools & teachers</span><span>Learners</span><span>Organisations</span></div>
+      </div>
+      ${isEditorialFallback ? `<p class="insights-editorial-note">${loadError ? "Published articles could not be loaded. The practical guides below are general guidance, not news, research results, case studies or formal policies." : "Practical general guidance from AJIS. These guides are not news, research results, case studies or formal policies."}</p>` : ""}
+      <div class="article-grid">${articles.map(articleTemplate).join("")}</div>
+      <dialog class="article-reader" id="article-reader" aria-labelledby="article-reader-title"></dialog>
+    </div>`);
+  const reader = main.querySelector("#article-reader");
+  main.querySelectorAll("[data-article-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const article = articles[Number(button.dataset.articleOpen)];
+      if (!article) return;
+      reader.innerHTML = articleReaderTemplate(article);
+      reader.showModal();
+      reader.querySelector("[data-article-close]").focus();
+    });
+  });
+  reader.addEventListener("click", (event) => {
+    if (event.target === reader || event.target.closest("[data-article-close]")) reader.close();
+  });
 }
-function articleTemplate(article) {
+function articleBodyMarkup(body) {
+  return String(body || "").split(/\r?\n\s*\r?\n/).map((paragraph) => paragraph.trim()).filter(Boolean)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\r?\n/g,"<br>")}</p>`).join("");
+}
+function articleReaderTemplate(article) {
+  return `<div class="article-reader__panel">
+    <button class="article-reader__close" type="button" data-article-close aria-label="Close article">×</button>
+    <span class="eyebrow">${escapeHtml(article.category || "AJIS Insights")}</span>
+    <h2 id="article-reader-title">${escapeHtml(article.title || "Article")}</h2>
+    ${article.publicationDate ? `<time>${escapeHtml(article.publicationDate)}</time>` : ""}
+    ${article.description ? `<p class="lead">${escapeHtml(article.description)}</p>` : ""}
+    ${articleBodyMarkup(article.body)}
+    ${article.caption ? `<p class="article-reader__caption">${escapeHtml(article.caption)}</p>` : ""}
+  </div>`;
+}
+function articleTemplate(article, index) {
   let media = "";
-  if (article.image) media = `<img src="${escapeHtml(article.image)}" alt="${escapeHtml(article.title)}">`;
+  if (article.image) media = `<img src="${escapeHtml(article.image)}" alt="${escapeHtml(article.title || "Article")}" loading="lazy" decoding="async">`;
   if (article.videoUrl) media += videoEmbed(article.videoUrl);
-  return `<article class="article">${media}<div class="article-body">${article.category ? `<span class="article-category">${escapeHtml(article.category)}</span>` : ""}<time>${escapeHtml(article.publicationDate || "")}</time><h3>${escapeHtml(article.title)}</h3><p>${escapeHtml(article.description || "")}</p>${article.body ? `<p>${escapeHtml(article.body)}</p>` : ""}${article.caption ? `<p><small>${escapeHtml(article.caption)}</small></p>` : ""}</div></article>`;
+  const preview = article.description || String(article.body || "").slice(0,200);
+  return `<article class="article">${media}<div class="article-body">
+    ${article.category ? `<span class="article-category">${escapeHtml(article.category)}</span>` : ""}
+    ${article.publicationDate ? `<time>${escapeHtml(article.publicationDate)}</time>` : ""}
+    <h3>${escapeHtml(article.title || "Article")}</h3>
+    ${preview ? `<p>${escapeHtml(preview)}</p>` : ""}
+    <button class="text-link article-read-button" type="button" data-article-open="${index}">Read article <span aria-hidden="true">→</span></button>
+  </div></article>`;
 }
 function videoEmbed(url) {
   if (!url) return "";
@@ -594,27 +845,65 @@ function videoEmbed(url) {
 
 function renderServices() {
   const services = [
-    ["Tuition","Personalised learning for learners at key stages and beyond.","/tuition"],
-    ["Educational Consultancy","Practical educational insight for schools and organisations.","/consultation"],
-    ["Curriculum Development","Coherent curriculum planning responsive to learners and context.","/consultation"],
-    ["Learning Design","Purposeful learning experiences that support clear outcomes.","/consultation"],
-    ["Early Years Education","Inclusive and developmentally appropriate early learning support.","/training"],
-    ["Literacy Development","Focused support for reading, writing and communication.","/training"],
-    ["SEND and Inclusive Education","Approaches that support access, participation and belonging.","/training"],
-    ["Staff Training and Professional Development","Focused training for professional and organisational growth.","/training"],
-    ["Learner Support","Individual support that strengthens confidence and progress.","/tuition"],
-    ["Parent and Community Learning","Learning opportunities for families and communities.","/training"],
-    ["Educational Programme Design","Structured programmes shaped around defined needs and aims.","/consultation"]
+    {name:"Tuition",description:"Personalised learning for learners at key stages and beyond.",link:"/tuition",group:"Learners and families"},
+    {name:"Educational Consultancy",description:"Practical educational insight for schools and organisations.",link:"/consultation",group:"Schools, educators and organisations"},
+    {name:"Curriculum Development",description:"Coherent curriculum planning responsive to learners and context.",link:"/consultation",group:"Schools, educators and organisations"},
+    {name:"Learning Design",description:"Purposeful learning experiences that support clear outcomes.",link:"/consultation",group:"Schools, educators and organisations"},
+    {name:"Early Years Education",description:"Inclusive and developmentally appropriate early learning support.",link:"/training",group:"Learners and families"},
+    {name:"Literacy Development",description:"Focused support for reading, writing and communication.",link:"/training",group:"Learners and families"},
+    {name:"SEND and Inclusive Education",description:"Approaches that support access, participation and belonging.",link:"/training",group:"Schools, educators and organisations"},
+    {name:"Staff Training and Professional Development",description:"Focused training for professional and organisational growth.",link:"/training",group:"Schools, educators and organisations"},
+    {name:"Learner Support",description:"Individual support that strengthens confidence and progress.",link:"/tuition",group:"Learners and families"},
+    {name:"Parent and Community Learning",description:"Learning opportunities for families and communities.",link:"/training",group:"Learners and families"},
+    {name:"Educational Programme Design",description:"Structured programmes shaped around defined needs and aims.",link:"/consultation",group:"Schools, educators and organisations"}
   ];
-  main.innerHTML = page("Our Services", "Purposeful support for learners and learning communities", `<div class="services-intro"><p class="lead">From individual tuition to organisation-wide learning support, AJIS brings a thoughtful, inclusive approach to every service.</p><a class="text-link" href="/consultation">Discuss your needs <span aria-hidden="true">→</span></a></div><div class="grid grid-3 services-grid">${services.map(([name,description,link],index)=>`<article class="card service-card"><span class="service-card__number">${String(index+1).padStart(2,"0")}</span><h3>${name}</h3><p>${description}</p><a class="text-link" href="${link}">More Information <span aria-hidden="true">↗</span></a></article>`).join("")}</div>`);
+  const groups = ["Learners and families","Schools, educators and organisations"];
+  main.innerHTML = page("Our Services", "Purposeful support for learners and learning communities", `
+    <div class="services-page">
+      <section class="services-hero" aria-labelledby="services-hero-title">
+        <div class="services-hero__copy">
+          <span class="eyebrow">Connected learning support</span>
+          <h2 id="services-hero-title">A thoughtful approach, shaped around your learning needs.</h2>
+          <p class="lead">From individual tuition to organisational learning support, AJIS brings an inclusive approach to every service.</p>
+          <div class="services-hero__actions"><span class="services-count"><strong>11</strong><small>connected services</small></span><a class="button" href="/consultation">Discuss your needs <span aria-hidden="true">→</span></a></div>
+        </div>
+        <figure class="services-hero__visual">
+          <img src="/assets/images/website-updates/services-professional-learning.jpg" alt="An adult educator taking part in a hands-on professional learning workshop" width="1280" height="1707" loading="lazy" decoding="async">
+          <figcaption>Illustrative photo: professional development workshop · MOAeducation · <a href="https://commons.wikimedia.org/wiki/File:Professional_development_workshop.jpg" target="_blank" rel="noopener noreferrer">Source</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></figcaption>
+        </figure>
+      </section>
+      ${groups.map((group) => `<section class="service-group" aria-labelledby="service-group-${groups.indexOf(group)}">
+        <div class="service-group__heading"><span class="eyebrow">${group === "Learners and families" ? "Personal and community learning" : "Professional and organisational learning"}</span><h2 id="service-group-${groups.indexOf(group)}">${escapeHtml(group)}</h2></div>
+        <div class="grid grid-3 services-grid">${services.filter((service)=>service.group===group).map((service)=>`<article class="card service-card">
+          <span class="service-card__number">${String(services.indexOf(service)+1).padStart(2,"0")}</span>
+          <h3>${escapeHtml(service.name)}</h3>
+          <details class="service-card__details"><summary>Explore service <span aria-hidden="true">+</span></summary>
+            <p>${escapeHtml(service.description)}</p>
+            <a class="text-link" href="${escapeHtml(service.link)}">Go to ${escapeHtml(service.link === "/tuition" ? "Tuition" : service.link === "/training" ? "Training" : "Consultation")} <span aria-hidden="true">→</span></a>
+          </details>
+        </article>`).join("")}</div>
+      </section>`).join("")}
+    </div>`);
 }
 
 function renderAboutAjis() {
   main.innerHTML = page("About AJIS", "The people-first approach behind our work", `
     <div class="about-hero">
-      <div><span class="eyebrow">Who we are</span><h2>Learning should make room for every learner to grow.</h2><p class="lead">AJIS Learning Solutions transforms learning through expert educational consultancy, innovative learning solutions and professional development.</p></div>
-      <img src="/assets/images/website-updates/classroom.jpg" alt="Learners taking part in a supportive classroom">
+      <div class="about-hero__copy">
+        <div class="about-brand-lockup"><img src="/assets/images/branding/ajis-logo.jpg" alt="AJIS Learning Solutions logo" width="160" height="160" loading="lazy" decoding="async"><span><strong>AJIS</strong><small>Learning Solutions</small></span></div>
+        <span class="eyebrow">Who we are</span><h2>Learning should make room for every learner to grow.</h2>
+        <p class="lead">AJIS Learning Solutions transforms learning through expert educational consultancy, innovative learning solutions and professional development.</p>
+        <a class="text-link" href="/about-founder">Meet our founder <span aria-hidden="true">→</span></a>
+      </div>
+      <figure class="about-hero__image">
+        <img src="/assets/images/website-updates/tulane-classroom-2010.jpg" alt="Students attending an anthropology class in Dinwiddie Hall at Tulane University" width="1920" height="1271" loading="lazy" decoding="async">
+        <figcaption>“Classroom in Dinwiddie Hall, Tulane University, November 2010” · Tulane Public Relations · <a href="https://commons.wikimedia.org/wiki/File:Classroom_in_Dinwiddie_Hall,_Tulane_University,_November_2010.jpg" target="_blank" rel="noopener noreferrer">Source</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> · Illustrative image, not an AJIS classroom.</figcaption>
+      </figure>
     </div>
+    <section class="about-purpose" aria-labelledby="about-purpose-title">
+      <div><span class="eyebrow">Our purpose and focus</span><h2 id="about-purpose-title">Purposeful, inclusive learning experiences.</h2></div>
+      <p>AJIS works with learners, families, educators, schools, organisations and communities to shape purposeful, inclusive learning experiences. Its work includes educational consultancy, learning solutions and professional development.</p>
+    </section>
     <div class="about-values">
       <article class="mission-card"><span class="eyebrow">Our mission</span><h2>Inspire Confidence.<br>Unlock Potential.</h2></article>
       <article class="vision-card"><span class="eyebrow">Our vision</span><h3>A trusted educational partner.</h3><p>To be a trusted educational partner that supports purposeful, inclusive and meaningful learning outcomes.</p></article>
@@ -627,8 +916,14 @@ function renderAboutAjis() {
 function renderFounder() {
   main.innerHTML = page("About the Founder", "Meet the person behind AJIS Learning Solutions", `
     <div class="founder-profile">
-      <div class="founder-image-wrap"><img class="founder-portrait" src="/assets/images/founder/itoro-akie.jpg" alt="Portrait of Itoro- Akie"><span class="founder-image-caption">AJIS Learning Solutions</span></div>
-      <div class="founder-copy"><span class="eyebrow">Founder & educational professional</span><h2>Itoro- Akie</h2><p class="lead">Learning Solutions Specialist, Educational Consultant and Early Years Professional.</p><p>Itoro- Akie has extensive experience designing and delivering impactful learning experiences for children, young people, educators and communities. Her work is grounded in meaningful learning, stronger educational practice and the potential of every learner.</p><div class="founder-roles"><span>Learning Solutions Specialist</span><span>Educational Consultant</span><span>Early Years Professional</span></div><a class="button" href="/our-services">Explore AJIS Services <span aria-hidden="true">→</span></a></div>
+      <div class="founder-image-wrap"><img class="founder-portrait" src="/assets/images/founder/itoro-akie.jpg" alt="Portrait of Itoro- Akie" width="899" height="1080" fetchpriority="high"><span class="founder-image-caption">AJIS Learning Solutions</span></div>
+      <div class="founder-copy">
+        <span class="eyebrow">Founder & educational professional</span><h2>Itoro- Akie</h2>
+        <p class="lead">Learning Solutions Specialist, Educational Consultant and Early Years Professional.</p>
+        <p>Itoro- Akie has extensive experience designing and delivering impactful learning experiences for children, young people, educators and communities. Her work is grounded in meaningful learning, stronger educational practice and the potential of every learner.</p>
+        <div class="founder-roles"><span>Learning Solutions Specialist</span><span>Educational Consultant</span><span>Early Years Professional</span></div>
+        <a class="button" href="/our-services">Explore AJIS Services <span aria-hidden="true">→</span></a>
+      </div>
     </div>
     <div class="founder-background">
       <article class="founder-detail"><span class="eyebrow">Professional background</span><h3>Experience across UK educational settings</h3><p>Teaching, educational leadership, consultancy, curriculum development, training and educational programme design.</p></article>
@@ -641,11 +936,11 @@ async function renderTestimonials() {
   let items = [];
   try { items = await (await fetch("/api/testimonials")).json(); } catch (_) {}
   main.innerHTML = page("Testimonials", "Experiences from the AJIS community", `
-    <div class="testimonial-intro"><div><p class="lead">Every learning journey is personal. This space is for the voices and experiences of the people and organisations AJIS works with.</p></div><span class="testimonial-mark" aria-hidden="true">“</span></div>
+    <div class="testimonial-intro"><div><span class="eyebrow">Experiences from the AJIS community</span><p class="lead">Every learning journey is personal. This space is for the voices and experiences of the people and organisations AJIS works with.</p></div><span class="testimonial-mark" aria-hidden="true">“</span></div>
     ${items.length ? `<div class="grid grid-2">${items.map(testimonialTemplate).join("")}</div>` : `<div class="testimonial-empty"><div class="testimonial-empty__icon" aria-hidden="true">“</div><div><span class="eyebrow">A space for your story</span><h2>Customer testimonials</h2><p>Written and video testimonials will be shared here as customers choose to contribute. No reviews are shown until they are added and approved by AJIS.</p></div><a class="text-link" href="/consultation">Get in touch with AJIS <span aria-hidden="true">→</span></a></div>`}`);
 }
 function testimonialTemplate(item) {
-  return `<article class="card testimonial">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name||"Customer")}" style="width:100%;height:220px;object-fit:cover;border-radius:8px">` : ""}${item.videoUrl ? videoEmbed(item.videoUrl) : ""}<blockquote>“${escapeHtml(item.review||item.description||"")}”</blockquote><strong>${escapeHtml(item.name||"")} </strong><span>${escapeHtml(item.service||"")}</span>${item.caption ? `<small>${escapeHtml(item.caption)}</small>` : ""}</article>`;
+  return `<article class="card testimonial">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name||"Customer")}" loading="lazy" decoding="async">` : ""}${item.videoUrl ? videoEmbed(item.videoUrl) : ""}<blockquote>“${escapeHtml(item.review||item.description||"")}”</blockquote><strong>${escapeHtml(item.name||"")} </strong><span>${escapeHtml(item.service||"")}</span>${item.caption ? `<small>${escapeHtml(item.caption)}</small>` : ""}</article>`;
 }
 
 async function renderAdmin() {

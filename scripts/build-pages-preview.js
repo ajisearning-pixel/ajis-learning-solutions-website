@@ -17,7 +17,12 @@ const files = [
   "assets/images/homepage/smiling-students.webp",
   "assets/images/website-updates/classroom.jpg",
   "assets/images/website-updates/learning.jpg",
-  "assets/images/website-updates/workshop.jpg"
+  "assets/images/website-updates/workshop.jpg",
+  "assets/images/website-updates/training-educators-workshop.jpg",
+  "assets/images/website-updates/consultation-educator-session.jpg",
+  "assets/images/website-updates/services-professional-learning.jpg",
+  "assets/images/website-updates/tuition-graduate-students.jpg",
+  "assets/images/website-updates/tulane-classroom-2010.jpg"
 ];
 const routes = [
   "tuition",
